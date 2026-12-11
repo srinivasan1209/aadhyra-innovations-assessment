@@ -184,7 +184,8 @@ function getBaseUrl(req) {
   if (process.env.BASE_URL && process.env.BASE_URL.trim()) {
     return process.env.BASE_URL.trim().replace(/\/+$/, '');
   }
-  const proto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const rawProto = req.headers['x-forwarded-proto'] || req.protocol || 'http';
+  const proto = String(rawProto).split(',')[0].trim();
   const host = req.get('host') || `localhost:${process.env.PORT || 3000}`;
   return `${proto}://${host}`;
 }
@@ -233,6 +234,7 @@ function createApp(options = {}) {
   });
 
   const app = express();
+  app.set('trust proxy', true);
   app.use(express.json({ limit: '2mb' }));
 
   const publicDir = path.join(__dirname, '..', 'public');
