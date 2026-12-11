@@ -1,0 +1,20 @@
+{
+  "name": "aadhyra-assessment-1",
+  "version": "1.1.0",
+  "description": "Aadhyra Innovations - Assessment 1 Enrollment, 30-Min 80-MCQ Test Portal, Excel Export & Admin Dashboard",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node test/verify.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^6.10.0"
+  }
+}

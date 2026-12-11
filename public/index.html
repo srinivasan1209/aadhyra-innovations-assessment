@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aadhyra Innovations — Assessment 1 Enrollment Form</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">A</span>
+        <span>Aadhyra Innovations</span>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link active">Enrollment Form</a>
+        <a href="/assessment" class="nav-link">Assessment 1 Portal</a>
+        <a href="/admin" class="nav-link">Admin Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="card form-hero">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <span class="pill">Assessment 1 Enrollment</span>
+        <span class="pill pill-fee" id="feeBadge">Registration Fee: ₹299</span>
+      </div>
+      <h1 style="margin-bottom:8px;font-size:24px;">Aadhyra Innovations — Assessment 1 Registration</h1>
+      <p class="muted" style="margin:0;">
+        Complete your application details, pay the <strong>₹299</strong> registration fee using either UPI scanner below,
+        attach your payment proof and resume, and receive your separate <strong>Assessment 1 (30 Minutes · 80 MCQs)</strong> test link via email.
+      </p>
+    </div>
+
+    <div id="formError" class="alert alert-error hidden"></div>
+
+    <form id="enrollForm">
+      <!-- 1. Candidate & Application Details -->
+      <div class="card">
+        <div class="section-title">
+          <span>1. Candidate &amp; Application Details</span>
+          <span class="muted"><span class="req">*</span> Required fields</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="field full">
+            <label for="fullName">Full Name <span class="req">*</span></label>
+            <input type="text" id="fullName" name="full_name" required placeholder="Enter your full name" />
+          </div>
+
+          <div class="field">
+            <label>Applying For <span class="req">*</span></label>
+            <div class="radio-row">
+              <label class="radio-chip">
+                <input type="radio" name="opportunity_type" value="Job" checked />
+                <span>Job</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="opportunity_type" value="Internship" />
+                <span>Internship</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Experience Level <span class="req">*</span></label>
+            <div class="radio-row">
+              <label class="radio-chip">
+                <input type="radio" name="experience_level" value="Fresher" checked />
+                <span>Fresher</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="experience_level" value="Experienced" />
+                <span>Experienced</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label for="domainSelect">Domain <span class="req">*</span></label>
+            <select id="domainSelect" name="domain" required>
+              <option value="">-- Select Domain --</option>
+              <option value="Java Developer">Java Developer</option>
+              <option value="Java Full Stack">Java Full Stack</option>
+              <option value="Python Developer">Python Developer</option>
+              <option value="Python Full Stack">Python Full Stack</option>
+              <option value="AI/ML">AI/ML</option>
+              <option value="Data Science">Data Science</option>
+              <option value="Data Analytics">Data Analytics</option>
+              <option value="UI/UX Design">UI/UX Design</option>
+              <option value="HR">HR</option>
+              <option value="Digital Marketing">Digital Marketing</option>
+              <option value="Video Editing">Video Editing</option>
+              <option value="Social Media Marketing">Social Media Marketing</option>
+            </select>
+          </div>
+
+          <div class="field full">
+            <label>College / Working Status <span class="req">*</span></label>
+            <div class="radio-row">
+              <label class="radio-chip">
+                <input type="radio" name="candidate_type" value="College" checked />
+                <span>College Student</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="candidate_type" value="Working" />
+                <span>Working Professional</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="organization" id="orgLabel">College Name <span class="req">*</span></label>
+            <input type="text" id="organization" name="organization" required placeholder="Enter your college name" />
+          </div>
+
+          <div class="field">
+            <label for="departmentOrRole" id="deptLabel">Department / Year (Optional)</label>
+            <input type="text" id="departmentOrRole" name="department_or_role" placeholder="e.g. CSE - Final Year" />
+          </div>
+
+          <div class="field full">
+            <label>Education Qualification <span class="req">*</span></label>
+            <div class="radio-row">
+              <label class="radio-chip">
+                <input type="radio" name="education_level" value="UG" checked />
+                <span>UG</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="education_level" value="PG" />
+                <span>PG</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="education_level" value="Specialisation" />
+                <span>Specialisation</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field full">
+            <label for="educationDetails">Degree / Branch / Specialisation Details</label>
+            <input type="text" id="educationDetails" name="education_details" placeholder="e.g. B.E. CSE / MCA / Data Science Certification" />
+          </div>
+
+          <div class="field full">
+            <label for="skills">Skills <span class="req">*</span></label>
+            <textarea id="skills" name="skills" rows="2" required placeholder="e.g. Java, Spring Boot, SQL, React (or Figma, Excel, SEO)"></textarea>
+          </div>
+
+          <div class="field full">
+            <label>Preferred Joining <span class="req">*</span></label>
+            <div class="radio-row">
+              <label class="radio-chip">
+                <input type="radio" name="preferred_joining" value="Immediate" checked />
+                <span>Immediate</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="preferred_joining" value="15 Days" />
+                <span>15 Days</span>
+              </label>
+              <label class="radio-chip">
+                <input type="radio" name="preferred_joining" value="30 Days" />
+                <span>30 Days</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="mobile">Mobile Number <span class="req">*</span></label>
+            <input type="tel" id="mobile" name="mobile" required placeholder="10-digit mobile number" />
+          </div>
+
+          <div class="field">
+            <label for="email">Email ID <span class="req">*</span></label>
+            <input type="email" id="email" name="email" required placeholder="you@example.com" />
+            <span class="muted">Your Assessment 1 link will be sent here, and you will use this Email ID to enter the test.</span>
+          </div>
+
+          <div class="field full">
+            <label for="referenceName">Reference Name (Optional)</label>
+            <input type="text" id="referenceName" name="reference_name" placeholder="Name of person who referred you (optional)" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Payment Scanner Selection & Proof -->
+      <div class="card">
+        <div class="section-title">
+          <span>2. Registration Fee Payment (₹299)</span>
+          <span class="pill pill-fee">Amount: ₹299</span>
+        </div>
+
+        <div class="field">
+          <label>Select Payment Scanner <span class="req">*</span></label>
+          <div class="radio-row">
+            <label class="radio-chip">
+              <input type="radio" name="payment_scanner" value="Scanner 1 (rgmprasanth-2@okicici)" data-img="/assets/payment-scanner-1.jpg" data-upi="rgmprasanth-2@okicici" checked />
+              <span>Scanner 1 (rgmprasanth-2@okicici)</span>
+            </label>
+            <label class="radio-chip">
+              <input type="radio" name="payment_scanner" value="Scanner 2 (rgmprasanth-5@okicici)" data-img="/assets/payment-scanner-2.jpg" data-upi="rgmprasanth-5@okicici" />
+              <span>Scanner 2 (rgmprasanth-5@okicici)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="scanner-box">
+          <p style="margin:0 0 10px;font-weight:700;color:var(--primary);font-size:15px;">
+            Scan &amp; Pay ₹299 using any UPI App (GPay / PhonePe / Paytm)
+          </p>
+          <img id="scannerImg" src="/assets/payment-scanner-1.jpg" alt="UPI Payment Scanner" />
+          <div>
+            <div class="upi-row">
+              <span>UPI ID: <code id="upiIdText">rgmprasanth-2@okicici</code></span>
+              <button type="button" id="copyUpiBtn" class="btn btn-secondary btn-sm">Copy UPI</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="transactionId">UPI Transaction ID / UTR (Optional)</label>
+            <input type="text" id="transactionId" name="transaction_id" placeholder="e.g. 412345678901" />
+          </div>
+
+          <div class="field">
+            <label for="paymentProof">Attach Payment Proof Screenshot / PDF <span class="req">*</span></label>
+            <div class="file-drop">
+              <input type="file" id="paymentProof" name="payment_proof" accept=".jpg,.jpeg,.png,.webp,.pdf" required />
+              <div class="muted" style="margin-top:4px;">Accepted: JPG, PNG, WEBP, PDF (max 10 MB)</div>
+              <img id="proofPreview" class="preview-img hidden" alt="Payment proof preview" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Resume Upload -->
+      <div class="card">
+        <div class="section-title">
+          <span>3. Resume Upload</span>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="resumeFile">Upload Resume <span class="req">*</span></label>
+          <div class="file-drop">
+            <input type="file" id="resumeFile" name="resume" accept=".pdf,.doc,.docx" required />
+            <div class="muted" style="margin-top:4px;">Accepted: PDF, DOC, DOCX (max 10 MB)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Terms & Conditions -->
+      <div class="card">
+        <div class="section-title">
+          <span>4. Terms &amp; Conditions</span>
+          <span class="pill pill-warning">Non-Refundable Fee</span>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:14px;font-size:13px;color:var(--muted);line-height:1.65;">
+          <ul style="margin:0;padding-left:18px;">
+            <li><strong>Non-Refundable Policy:</strong> The registration fee of <strong>₹299</strong> is strictly <strong>non-refundable</strong> under any circumstances once paid and submitted.</li>
+            <li><strong>Accuracy of Information:</strong> All candidate details, resume, and payment proof submitted are genuine and belong to the applicant.</li>
+            <li><strong>Assessment Rules:</strong> Assessment 1 is a <strong>30-minute</strong> timed online MCQ exam (80 questions across 4 rounds) with only one attempt permitted per registered email ID.</li>
+          </ul>
+        </div>
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;font-size:14px;font-weight:600;color:var(--text);">
+          <input type="checkbox" id="termsAccepted" name="terms_accepted" value="true" required style="width:18px;height:18px;margin-top:2px;accent-color:var(--primary-bright);flex-shrink:0;" />
+          <span>I accept the Terms &amp; Conditions and acknowledge that the ₹299 registration fee is non-refundable. <span class="req">*</span></span>
+        </label>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <span class="muted">Records &amp; Excel sheet managed under <strong>aadhyrainnovations@gmail.com</strong></span>
+        <button type="submit" id="submitBtn" class="btn btn-primary" style="padding:12px 28px;font-size:15px;">
+          Submit Enrollment &amp; Get Assessment 1 Link
+        </button>
+      </div>
+    </form>
+
+    <!-- Success State -->
+    <div id="successCard" class="card hidden">
+      <div class="pill pill-success" style="margin-bottom:10px;">Enrollment Submitted</div>
+      <h2 style="margin-bottom:8px;">You are enrolled for Assessment 1!</h2>
+      <p id="successSummary" style="margin-bottom:14px;"></p>
+      <div id="emailNotice" class="alert alert-info"></div>
+
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;">
+        <p style="margin:0 0 8px;font-weight:700;">Assessment 1 Format (30 Minutes · 80 MCQs)</p>
+        <ul style="margin:0;padding-left:18px;font-size:14px;color:var(--muted);">
+          <li>Round 1 — Numerical (20 Questions)</li>
+          <li>Round 2 — Verbal (20 Questions)</li>
+          <li>Round 3 — Logical (20 Questions)</li>
+          <li>Round 4 — Reasoning (20 Questions)</li>
+        </ul>
+      </div>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <a id="goToTestBtn" href="/assessment" class="btn btn-primary">Go to Assessment 1 Portal</a>
+        <button type="button" id="enrollAnotherBtn" class="btn btn-secondary">Submit Another Enrollment</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/enroll.js"></script>
+</body>
+</html>

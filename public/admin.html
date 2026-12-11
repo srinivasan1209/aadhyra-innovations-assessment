@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aadhyra Innovations — Admin Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">A</span>
+        <span>Aadhyra Innovations — Admin</span>
+      </div>
+      <nav class="nav-links">
+        <a href="/" class="nav-link">Enrollment Form</a>
+        <a href="/assessment" class="nav-link">Assessment 1 Portal</a>
+        <a href="/admin" class="nav-link active">Admin Dashboard</a>
+        <button type="button" id="logoutBtn" class="btn btn-secondary btn-sm hidden">Logout</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Admin Login View -->
+  <main id="loginView" class="container" style="max-width:460px;">
+    <div class="card form-hero">
+      <div class="pill" style="margin-bottom:10px;">Restricted Admin Access</div>
+      <h1 style="font-size:22px;margin-bottom:6px;">Admin Login</h1>
+      <p class="muted" style="margin-bottom:16px;">
+        Sign in with <strong>aadhyrainnovations@gmail.com</strong> to view enrollments, payment proofs, resumes, Assessment 1 results, and export Excel sheets.
+      </p>
+
+      <div id="loginError" class="alert alert-error hidden"></div>
+
+      <form id="loginForm">
+        <div class="field">
+          <label for="adminEmail">Admin Email ID</label>
+          <input type="email" id="adminEmail" value="aadhyrainnovations@gmail.com" required />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Password</label>
+          <input type="password" id="adminPassword" required placeholder="Enter admin password" />
+        </div>
+        <button type="submit" id="loginBtn" class="btn btn-primary" style="width:100%;padding:11px;">
+          Sign In to Admin View
+        </button>
+      </form>
+      <p class="muted" style="margin-top:12px;margin-bottom:0;">
+        Default initial password is set in <code>.env</code> (<code>Aadhyra@2026</code>).
+      </p>
+    </div>
+  </main>
+
+  <!-- Admin Dashboard View -->
+  <main id="dashboardView" class="container-wide hidden">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div>
+        <h1 style="margin:0;font-size:24px;">Assessment 1 — Admin View</h1>
+        <div class="muted">Logged in as <strong id="loggedAdminEmail">aadhyrainnovations@gmail.com</strong></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" id="refreshAllBtn" class="btn btn-secondary">Refresh Data</button>
+        <a href="/api/admin/export-excel" class="btn btn-success">Download Excel (.xlsx)</a>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
+      <button type="button" class="tab-btn" data-tab="enrollments">Enrollments &amp; Proofs</button>
+      <button type="button" class="tab-btn" data-tab="results">Assessment Results</button>
+      <button type="button" class="tab-btn" data-tab="questions">Question Bank (80 MCQs)</button>
+      <button type="button" class="tab-btn" data-tab="emails">Email Logs &amp; Gmail SMTP</button>
+    </div>
+
+    <!-- Tab: Overview -->
+    <section id="tab-overview">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="form-grid">
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Round-Wise Average Performance (/20)</h3>
+          <div id="roundBars"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:12px;">Excel &amp; Email Configuration</h3>
+          <p style="margin-top:0;font-size:14px;">
+            <strong>Excel Workbook Owner:</strong> <span id="excelOwnerEmail">aadhyrainnovations@gmail.com</span>
+          </p>
+          <p style="font-size:13px;color:var(--muted);">
+            Auto-synced local Excel path:<br/>
+            <code id="syncedExcelPath" style="word-break:break-all;"></code>
+          </p>
+          <p style="font-size:13px;margin-bottom:14px;">
+            <strong>Gmail SMTP Status:</strong> <span id="smtpBadge"></span>
+          </p>
+          <a href="/api/admin/export-excel" class="btn btn-success">Download Latest Excel (.xlsx)</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Enrollments -->
+    <section id="tab-enrollments" class="hidden">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <h3 style="margin:0;">Candidate Enrollments</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="search" id="enrollSearch" placeholder="Search name, email, domain, skills, ref..." style="width:280px;" />
+            <select id="enrollFilter" style="width:170px;">
+              <option value="all">All Payments</option>
+              <option value="Pending">Pending</option>
+              <option value="Verified">Verified</option>
+              <option value="Rejected">Rejected</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Candidate</th>
+                <th>Role &amp; Domain</th>
+                <th>Education &amp; Joining</th>
+                <th>Contact &amp; Ref</th>
+                <th>Fee &amp; Scanner</th>
+                <th>Payment Status</th>
+                <th>Files</th>
+                <th>Test Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="enrollmentsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Results -->
+    <section id="tab-results" class="hidden">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <h3 style="margin:0;">Assessment 1 Results (30 Mins · 4 Rounds · 80 MCQs)</h3>
+          <input type="search" id="resultsSearch" placeholder="Search candidate, email, domain..." style="width:260px;" />
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Candidate</th>
+                <th>Status</th>
+                <th>Time</th>
+                <th>R1 Numerical</th>
+                <th>R2 Verbal</th>
+                <th>R3 Logical</th>
+                <th>R4 Reasoning</th>
+                <th>Total (/80)</th>
+                <th>%</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="resultsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Question Bank -->
+    <section id="tab-questions" class="hidden">
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
+          <h3 style="margin:0;">Question Bank (80 MCQs)</h3>
+          <select id="questionRoundFilter" style="width:230px;">
+            <option value="all">All Rounds (80)</option>
+            <option value="1">Round 1 — Numerical (20)</option>
+            <option value="2">Round 2 — Verbal (20)</option>
+            <option value="3">Round 3 — Logical (20)</option>
+            <option value="4">Round 4 — Reasoning (20)</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Round</th>
+                <th>#</th>
+                <th>Question &amp; Options</th>
+                <th>Key</th>
+                <th>Edit</th>
+              </tr>
+            </thead>
+            <tbody id="questionsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Email Logs -->
+    <section id="tab-emails" class="hidden">
+      <div class="card">
+        <h3 style="margin-bottom:8px;">Gmail SMTP Setup (<code>aadhyrainnovations@gmail.com</code>)</h3>
+        <div id="smtpInstructionBox" class="alert alert-info" style="margin-bottom:16px;"></div>
+
+        <h3 style="margin-bottom:10px;">Dispatched / Queued Assessment 1 Emails</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Recipient</th>
+                <th>Subject</th>
+                <th>Status</th>
+                <th>Preview</th>
+              </tr>
+            </thead>
+            <tbody id="emailsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Generic Admin Modal -->
+  <div id="adminModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle" style="margin:0;">Details</h3>
+        <button type="button" id="closeModalBtn" class="btn btn-secondary btn-sm">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/admin.js"></script>
+</body>
+</html>
