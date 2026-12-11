@@ -24,7 +24,7 @@
     .then((r) => r.json())
     .then((cfg) => {
       if (cfg && cfg.registrationFee) {
-        feeBadge.textContent = `Registration Fee: ${cfg.registrationFee}`;
+        feeBadge.textContent = `Assessment & Registration Fee: ${cfg.registrationFee}`;
       }
     })
     .catch(() => {});

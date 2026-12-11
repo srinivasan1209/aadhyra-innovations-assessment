@@ -41,7 +41,7 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
       <p style="margin:0 0 14px;font-size:15px;">Dear <strong>${escapeHtml(enrollment.full_name)}</strong>,</p>
       <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">
         Thank you for enrolling in <strong>Assessment 1</strong> for <strong>${escapeHtml(opportunity)} — ${escapeHtml(domain)}</strong>
-        (Registration Fee: <strong>${escapeHtml(feeDisplay)}</strong>, non-refundable).
+        (Assessment &amp; Registration Fee: <strong>${escapeHtml(feeDisplay)}</strong>, non-refundable).
         Your enrollment and uploaded documents have been received.
       </p>
 
@@ -86,7 +86,7 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
   const textBody = [
     `Dear ${enrollment.full_name},`,
     '',
-    `Thank you for enrolling in Aadhyra Innovations — Assessment 1 for ${opportunity} (${domain}), Registration Fee: ${feeDisplay}.`,
+    `Thank you for enrolling in Aadhyra Innovations — Assessment 1 for ${opportunity} (${domain}), Assessment & Registration Fee: ${feeDisplay}.`,
     '',
     'Assessment Format: 30 Minutes | 80 MCQs across 4 rounds:',
     '- Round 1 - Numerical: 20 questions',

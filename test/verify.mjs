@@ -52,17 +52,34 @@ try {
 
   const base = 'http://127.0.0.1:3456';
 
-  // 1. Public pages & cleaned scanner images
-  for (const route of ['/', '/assessment', '/admin', '/assets/payment-scanner-1.jpg', '/assets/payment-scanner-2.jpg']) {
+  // 1. Public pages, logo, & cleaned scanner images
+  for (const route of [
+    '/',
+    '/assessment',
+    '/admin',
+    '/assets/aadhyra-logo.jpg',
+    '/assets/payment-scanner-1.jpg',
+    '/assets/payment-scanner-2.jpg'
+  ]) {
     const res = await fetch(`${base}${route}`);
     assert.equal(res.status, 200, `Expected 200 for ${route}`);
   }
   const oldScannerRes = await fetch(`${base}/assets/payment-scanner.jpg`);
   assert.equal(oldScannerRes.status, 404, 'Old uncropped scanner image must be removed');
 
-  // Check enrollment page does not contain "Prasanth R"
+  // Check enrollment page branding, Terms wording, and no "Prasanth R"
   const indexHtml = await (await fetch(`${base}/`)).text();
   assert.equal(indexHtml.includes('Prasanth R'), false, 'Form HTML must not mention Prasanth R');
+  assert.equal(indexHtml.includes('/assets/aadhyra-logo.jpg'), true, 'Form HTML must embed Aadhyra logo');
+  assert.equal(
+    indexHtml.toLowerCase().includes('assessment and registration fee'),
+    true,
+    'Terms must mention ₹299 assessment and registration fee'
+  );
+
+  // Check Admin login HTML never exposes default password
+  const adminHtml = await (await fetch(`${base}/admin`)).text();
+  assert.equal(adminHtml.includes('Aadhyra@2026'), false, 'Admin HTML must not expose password');
 
   // 2. Public config checks (30 mins, ₹299, 12 domains, 2 scanners)
   const cfgRes = await fetch(`${base}/api/config`);

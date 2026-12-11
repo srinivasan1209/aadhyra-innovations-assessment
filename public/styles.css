@@ -80,6 +80,25 @@ a:hover {
   font-size: 15px;
 }
 
+.brand-logo {
+  height: 40px;
+  width: auto;
+  border-radius: 6px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.hero-logo {
+  height: 76px;
+  width: auto;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #fff;
+  padding: 4px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
 .nav-links {
   display: flex;
   align-items: center;

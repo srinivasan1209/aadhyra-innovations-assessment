@@ -371,7 +371,7 @@ function createApp(options = {}) {
         if (!termsAccepted) {
           removeUploadedFiles(files);
           return res.status(400).json({
-            error: 'You must accept the non-refundable Terms & Conditions before submitting.'
+            error: 'You must accept the non-refundable Terms & Conditions (₹299 assessment and registration fee) before submitting.'
           });
         }
 
