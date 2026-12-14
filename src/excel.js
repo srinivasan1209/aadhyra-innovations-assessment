@@ -142,11 +142,11 @@ async function buildWorkbook(db) {
     { header: 'Started At', key: 'started_at', width: 22 },
     { header: 'Submitted At', key: 'submitted_at', width: 22 },
     { header: 'Time Taken (mm:ss)', key: 'time_taken', width: 18 },
-    { header: 'Round 1 Numerical (/20)', key: 'r1', width: 22 },
-    { header: 'Round 2 Verbal (/20)', key: 'r2', width: 20 },
-    { header: 'Round 3 Logical (/20)', key: 'r3', width: 20 },
-    { header: 'Round 4 Reasoning (/20)', key: 'r4', width: 22 },
-    { header: 'Total Score (/80)', key: 'total', width: 18 },
+    { header: 'Round 1 Numerical (/10)', key: 'r1', width: 22 },
+    { header: 'Round 2 Verbal (/10)', key: 'r2', width: 20 },
+    { header: 'Round 3 Logical (/10)', key: 'r3', width: 20 },
+    { header: 'Round 4 Reasoning (/10)', key: 'r4', width: 22 },
+    { header: 'Total Score (/40)', key: 'total', width: 18 },
     { header: 'Percentage (%)', key: 'pct', width: 16 }
   ];
   styleHeaderRow(resultsSheet.getRow(1));
@@ -201,7 +201,7 @@ async function buildWorkbook(db) {
   const summaryData = [
     ['Organization', 'Aadhyra Innovations'],
     ['Admin / Excel Account', adminEmail],
-    ['Test Timing', '30 Minutes (80 MCQs)'],
+    ['Test Timing', '25 Minutes (40 MCQs)'],
     ['Registration Fee', feeDisplay],
     ['Generated At', new Date().toISOString()],
     ['Total Enrollments', rows.length],
@@ -210,12 +210,12 @@ async function buildWorkbook(db) {
     ['Tests Completed (incl. Timed Out)', completedRows.length],
     ['Tests In Progress', inProgressCount],
     ['Tests Not Started', notStartedCount],
-    ['Average Total Score (/80)', avg(completedRows, 'total_score')],
-    ['Highest Total Score (/80)', completedRows.length ? highestScore : '-'],
-    ['Round 1 Average — Numerical (/20)', avg(completedRows, 'round1_score')],
-    ['Round 2 Average — Verbal (/20)', avg(completedRows, 'round2_score')],
-    ['Round 3 Average — Logical (/20)', avg(completedRows, 'round3_score')],
-    ['Round 4 Average — Reasoning (/20)', avg(completedRows, 'round4_score')]
+    ['Average Total Score (/40)', avg(completedRows, 'total_score')],
+    ['Highest Total Score (/40)', completedRows.length ? highestScore : '-'],
+    ['Round 1 Average — Numerical (/10)', avg(completedRows, 'round1_score')],
+    ['Round 2 Average — Verbal (/10)', avg(completedRows, 'round2_score')],
+    ['Round 3 Average — Logical (/10)', avg(completedRows, 'round3_score')],
+    ['Round 4 Average — Reasoning (/10)', avg(completedRows, 'round4_score')]
   ];
 
   for (const [metric, value] of summaryData) {

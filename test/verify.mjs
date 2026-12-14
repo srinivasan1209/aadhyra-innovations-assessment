@@ -45,7 +45,7 @@ const { app, db, seeded } = await createApp({ dbPath: testDbPath });
 let server;
 
 try {
-  assert.equal(seeded, 80, 'Expected 80 questions seeded on fresh DB');
+  assert.equal(seeded, 40, 'Expected 40 questions seeded on fresh DB');
 
   await new Promise((resolve) => {
     server = app.listen(3456, '127.0.0.1', resolve);
@@ -93,15 +93,15 @@ try {
   const adminHtml = await (await fetch(`${base}/admin`)).text();
   assert.equal(adminHtml.includes('Aadhyra@2026'), false, 'Admin HTML must not expose password');
 
-  // 2. Public config checks (30 mins, ₹299, 12 domains, 2 scanners)
+  // 2. Public config checks (25 mins, 40 MCQs, ₹299, 12 domains, 2 scanners)
   const cfgRes = await fetch(`${base}/api/config`);
   assert.equal(cfgRes.status, 200);
   const cfg = await cfgRes.json();
   assert.equal(cfg.registrationFee, '₹299');
   assert.equal(cfg.registrationFeeAmount, 299);
   assert.equal(cfg.adminEmail, 'aadhyrainnovations@gmail.com');
-  assert.equal(cfg.durationMinutes, 30);
-  assert.equal(cfg.totalQuestions, 80);
+  assert.equal(cfg.durationMinutes, 25);
+  assert.equal(cfg.totalQuestions, 40);
   assert.equal(cfg.domains.length, 12);
   assert.equal(cfg.scanners.length, 2);
   assert.equal(JSON.stringify(cfg).includes('Prasanth R'), false);
@@ -191,7 +191,7 @@ try {
   const okVerifyData = await okVerify.json();
   assert.equal(okVerifyData.status, 'not_started');
 
-  // 5. Start assessment & verify 80 questions (20 per round), 30-min timer, and zero leaked answers
+  // 5. Start assessment & verify 40 questions (10 per round), 25-min timer, and zero leaked answers
   const startRes = await fetch(`${base}/api/assessment/start`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -199,15 +199,15 @@ try {
   });
   assert.equal(startRes.status, 200);
   const startData = await startRes.json();
-  assert.equal(startData.questions.length, 80);
+  assert.equal(startData.questions.length, 40);
   assert.ok(
-    startData.remainingSeconds > 1700 && startData.remainingSeconds <= 1800,
-    `Expected 30-minute timer (1700..1800s), got ${startData.remainingSeconds}`
+    startData.remainingSeconds > 1400 && startData.remainingSeconds <= 1500,
+    `Expected 25-minute timer (1400..1500s), got ${startData.remainingSeconds}`
   );
 
   for (const r of [1, 2, 3, 4]) {
     const count = startData.questions.filter((q) => q.round_number === r).length;
-    assert.equal(count, 20, `Round ${r} must have 20 questions`);
+    assert.equal(count, 10, `Round ${r} must have 10 questions`);
   }
   for (const q of startData.questions) {
     assert.equal('correct_option' in q, false, 'correct_option must never leak to candidate');
@@ -237,8 +237,8 @@ try {
   const resumeData = await resumeRes.json();
   assert.equal(resumeData.savedAnswers[firstQ.id]?.selectedOption, expectedFirstCorrect);
 
-  // Submit known answers: Round 1 = 10 right, Round 2 = 8 right, Round 3 = 6 right, Round 4 = 4 right (Total 28/80)
-  const targetRight = { 1: 10, 2: 8, 3: 6, 4: 4 };
+  // Submit known answers: Round 1 = 8 right, Round 2 = 6 right, Round 3 = 5 right, Round 4 = 4 right (Total 23/40)
+  const targetRight = { 1: 8, 2: 6, 3: 5, 4: 4 };
   const roundSeen = { 1: 0, 2: 0, 3: 0, 4: 0 };
   const answersMap = {};
 
@@ -268,7 +268,7 @@ try {
   assert.equal(submitRes.status, 200);
   const submitData = await submitRes.json();
   assert.equal(submitData.status, 'completed');
-  assert.equal(submitData.answeredCount, 80);
+  assert.equal(submitData.answeredCount, 40);
 
   // Second start must be blocked (409)
   const secondStartRes = await fetch(`${base}/api/assessment/start`, {
@@ -317,11 +317,11 @@ try {
   const r = resultsData.results[0];
   assert.equal(r.opportunity_type, 'Internship');
   assert.equal(r.domain, 'AI/ML');
-  assert.equal(r.round1_score, 10);
-  assert.equal(r.round2_score, 8);
-  assert.equal(r.round3_score, 6);
+  assert.equal(r.round1_score, 8);
+  assert.equal(r.round2_score, 6);
+  assert.equal(r.round3_score, 5);
   assert.equal(r.round4_score, 4);
-  assert.equal(r.total_score, 28);
+  assert.equal(r.total_score, 23);
 
   // 7. Excel export check — verify EVERY new field reflects in Excel
   const xlsxRes = await fetch(`${base}/api/admin/export-excel`, {
@@ -365,11 +365,11 @@ try {
   const resRow2 = resultsSheet.getRow(2);
   assert.ok(resRow2.values.includes('Internship'));
   assert.ok(resRow2.values.includes('AI/ML'));
-  assert.equal(resRow2.getCell(13).value, 10);
-  assert.equal(resRow2.getCell(14).value, 8);
-  assert.equal(resRow2.getCell(15).value, 6);
+  assert.equal(resRow2.getCell(13).value, 8);
+  assert.equal(resRow2.getCell(14).value, 6);
+  assert.equal(resRow2.getCell(15).value, 5);
   assert.equal(resRow2.getCell(16).value, 4);
-  assert.equal(resRow2.getCell(17).value, 28);
+  assert.equal(resRow2.getCell(17).value, 23);
 
   console.log('ALL VERIFICATION CHECKS PASSED!');
 } finally {

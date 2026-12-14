@@ -263,7 +263,7 @@ async function initDatabase(customDbPath) {
         round3_score INTEGER DEFAULT 0,
         round4_score INTEGER DEFAULT 0,
         total_score INTEGER DEFAULT 0,
-        total_questions INTEGER DEFAULT 80,
+        total_questions INTEGER DEFAULT 40,
         percentage DOUBLE PRECISION DEFAULT 0
       );
 
@@ -374,7 +374,7 @@ async function initDatabase(customDbPath) {
       round3_score INTEGER DEFAULT 0,
       round4_score INTEGER DEFAULT 0,
       total_score INTEGER DEFAULT 0,
-      total_questions INTEGER DEFAULT 80,
+      total_questions INTEGER DEFAULT 40,
       percentage REAL DEFAULT 0
     );
 

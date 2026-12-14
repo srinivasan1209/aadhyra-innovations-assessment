@@ -5,7 +5,7 @@ const ROUND_META = {
   4: { key: 'reasoning', label: 'Round 4 - Reasoning' }
 };
 
-const SEED_QUESTIONS = [
+const ALL_QUESTIONS = [
   // ================= ROUND 1: NUMERICAL (20 QUESTIONS) =================
   {
     round: 1,
@@ -815,13 +815,17 @@ const SEED_QUESTIONS = [
   }
 ];
 
+const SEED_QUESTIONS = ALL_QUESTIONS.filter((item) => item.order <= 10);
+
 /**
- * Seed the 80 default questions if the questions table is currently empty.
+ * Seed the 40 default questions (10 per round) if empty,
+ * and trim any existing database >10 per round cleanly.
  * @param {object} db
  */
 async function seedQuestionsIfEmpty(db) {
   const row = await db.queryOne('SELECT COUNT(*) AS cnt FROM questions');
   if (row && Number(row.cnt) > 0) {
+    await db.execute('DELETE FROM questions WHERE question_order > 10');
     return 0;
   }
 

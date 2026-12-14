@@ -46,12 +46,12 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
       </p>
 
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px 18px;margin:18px 0;">
-        <p style="margin:0 0 8px;font-weight:700;font-size:14px;color:#0f172a;">Assessment 1 Structure (80 MCQs · 30 Minutes)</p>
+        <p style="margin:0 0 8px;font-weight:700;font-size:14px;color:#0f172a;">Assessment 1 Structure (40 MCQs · 25 Minutes)</p>
         <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.7;color:#334155;">
-          <li><strong>Round 1 — Numerical:</strong> 20 Questions</li>
-          <li><strong>Round 2 — Verbal:</strong> 20 Questions</li>
-          <li><strong>Round 3 — Logical:</strong> 20 Questions</li>
-          <li><strong>Round 4 — Reasoning:</strong> 20 Questions</li>
+          <li><strong>Round 1 — Numerical:</strong> 10 Questions</li>
+          <li><strong>Round 2 — Verbal:</strong> 10 Questions</li>
+          <li><strong>Round 3 — Logical:</strong> 10 Questions</li>
+          <li><strong>Round 4 — Reasoning:</strong> 10 Questions</li>
         </ul>
       </div>
 
@@ -75,7 +75,7 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
 
       <hr style="border:none;border-top:1px solid #e2e8f0;margin:24px 0 16px;" />
       <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">
-        Important: Once you start the test, the 30-minute timer begins immediately and the exam allows only one attempt.<br/>
+        Important: Once you start the test, the 25-minute timer begins immediately and the exam allows only one attempt.<br/>
         Sent by Aadhyra Innovations (<a href="mailto:${escapeHtml(senderEmail)}" style="color:#475569;">${escapeHtml(senderEmail)}</a>)
       </p>
     </div>
@@ -88,11 +88,11 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
     '',
     `Thank you for enrolling in Aadhyra Innovations — Assessment 1 for ${opportunity} (${domain}), Assessment & Registration Fee: ${feeDisplay}.`,
     '',
-    'Assessment Format: 30 Minutes | 80 MCQs across 4 rounds:',
-    '- Round 1 - Numerical: 20 questions',
-    '- Round 2 - Verbal: 20 questions',
-    '- Round 3 - Logical: 20 questions',
-    '- Round 4 - Reasoning: 20 questions',
+    'Assessment Format: 25 Minutes | 40 MCQs across 4 rounds:',
+    '- Round 1 - Numerical: 10 questions',
+    '- Round 2 - Verbal: 10 questions',
+    '- Round 3 - Logical: 10 questions',
+    '- Round 4 - Reasoning: 10 questions',
     '',
     `Enter your registered email ID (${enrollment.email}) at the Assessment 1 Portal:`,
     directUrl,

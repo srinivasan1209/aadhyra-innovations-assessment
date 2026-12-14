@@ -55,7 +55,7 @@
     answers: {},
     currentRound: 1,
     currentIndexInRound: 0,
-    remainingSeconds: 1800,
+    remainingSeconds: 1500,
     timerInterval: null,
     submitting: false
   };
@@ -115,7 +115,7 @@
       } else {
         readyBadge.textContent = 'Enrollment Verified';
         readyBadge.className = 'pill pill-success';
-        startTestBtn.textContent = 'Start Assessment 1 (30 Minutes Timer)';
+        startTestBtn.textContent = 'Start Assessment 1 (25 Minutes Timer)';
       }
 
       candidateReadyBox.classList.remove('hidden');
@@ -169,7 +169,7 @@
     } catch (err) {
       showAlert('error', err.message || 'Could not start assessment.');
       startTestBtn.disabled = false;
-      startTestBtn.textContent = 'Start Assessment 1 (30 Minutes Timer)';
+      startTestBtn.textContent = 'Start Assessment 1 (25 Minutes Timer)';
     }
   });
 
@@ -371,7 +371,7 @@
 
   function openSubmitModal() {
     const answered = getAnsweredCount();
-    const total = state.questions.length || 80;
+    const total = state.questions.length || 40;
     const perRound = ROUNDS.map(
       (r) => `Round ${r.number} (${r.name}): ${getAnsweredCount(r.number)} / ${getRoundQuestions(r.number).length}`
     ).join('<br/>');
@@ -438,7 +438,7 @@
       parts.push(`<div><strong>Candidate:</strong> ${escapeHtml(state.candidate.full_name)} (${escapeHtml(state.candidate.email)})</div>`);
     }
     if (typeof data.answeredCount === 'number') {
-      parts.push(`<div><strong>Questions Answered:</strong> ${data.answeredCount} / ${data.totalQuestions || 80}</div>`);
+      parts.push(`<div><strong>Questions Answered:</strong> ${data.answeredCount} / ${data.totalQuestions || 40}</div>`);
     }
     if (typeof data.timeTakenSeconds === 'number') {
       parts.push(`<div><strong>Time Taken:</strong> ${formatClock(data.timeTakenSeconds)}</div>`);

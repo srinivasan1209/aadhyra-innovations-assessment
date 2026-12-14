@@ -1,6 +1,6 @@
 # Aadhyra Innovations — Assessment 1 Platform
 
-All-in-one web application for **Assessment 1** enrollment (Job / Internship), UPI fee payment (**₹299**, 2 selectable scanners), automatic email invitation, email-gated **30-minute** 80-MCQ exam portal, complete Excel (`.xlsx`) export, and Admin Dashboard.
+All-in-one web application for **Assessment 1** enrollment (Job / Internship), UPI fee payment (**₹299**, 2 selectable scanners), automatic email invitation, email-gated **25-minute** 40-MCQ exam portal, complete Excel (`.xlsx`) export, and Admin Dashboard.
 
 ## URLs
 - **Enrollment Form**: `http://localhost:3000/`
@@ -12,11 +12,11 @@ All-in-one web application for **Assessment 1** enrollment (Job / Internship), U
 - **Default Admin Password**: `Aadhyra@2026` (configured in `.env` `ADMIN_PASSWORD`)
 - **Registration Fee**: `₹299` (non-refundable) — two selectable UPI scanners (`rgmprasanth-2@okicici` & `rgmprasanth-5@okicici`)
 
-## Assessment 1 Structure (30 Minutes · 80 MCQs)
-- **Round 1 — Numerical**: 20 Questions
-- **Round 2 — Verbal**: 20 Questions
-- **Round 3 — Logical**: 20 Questions
-- **Round 4 — Reasoning**: 20 Questions
+## Assessment 1 Structure (25 Minutes · 40 MCQs)
+- **Round 1 — Numerical**: 10 Questions
+- **Round 2 — Verbal**: 10 Questions
+- **Round 3 — Logical**: 10 Questions
+- **Round 4 — Reasoning**: 10 Questions
 
 ## Permanent Cloud Storage on Render Free Tier (Recommended)
 Render's free plan resets local container disk files after ~15–60 minutes of inactivity.
@@ -39,5 +39,5 @@ This app supports **PostgreSQL (`DATABASE_URL`)** out-of-the-box — storing **a
   `data/aadhyra-assessment-1-records.xlsx`
 - On Render (and locally), download the formatted `.xlsx` workbook anytime from `/admin` (`Download Excel (.xlsx)`), containing:
   1. `Enrollments` (all 24 fields)
-  2. `Assessment Results` (Role, Domain, Round 1–4 scores, Total /80, Percentage, Time Taken)
+  2. `Assessment Results` (Role, Domain, Round 1–4 scores, Total /40, Percentage, Time Taken)
   3. `Summary`

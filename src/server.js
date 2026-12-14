@@ -23,7 +23,7 @@ const {
   EXCEL_FILENAME
 } = require('./excel');
 
-const DURATION_SECONDS = 30 * 60; // 30 minutes (1800 seconds)
+const DURATION_SECONDS = 25 * 60; // 25 minutes (1500 seconds)
 const EXPIRY_GRACE_MS = 15 * 1000;
 const PAYMENT_EXTENSIONS = new Set([
   '.jpg',
@@ -159,7 +159,7 @@ async function finalizeAttempt(db, attempt, timedOut) {
     }
   }
 
-  const totalQuestions = gradedRows.length || 80;
+  const totalQuestions = gradedRows.length || 40;
   const totalScore = r1 + r2 + r3 + r4;
   const percentage = Number(((totalScore / totalQuestions) * 100).toFixed(2));
   const finalStatus = isTimedOut ? 'timed_out' : 'completed';
@@ -269,13 +269,13 @@ async function createApp(options = {}) {
       domains: DOMAINS,
       registrationFee: feeDisplay,
       registrationFeeAmount: feeAmount,
-      durationMinutes: 30,
-      totalQuestions: 80,
+      durationMinutes: 25,
+      totalQuestions: 40,
       rounds: [
-        { roundNumber: 1, key: 'numerical', name: 'Numerical', questions: 20 },
-        { roundNumber: 2, key: 'verbal', name: 'Verbal', questions: 20 },
-        { roundNumber: 3, key: 'logical', name: 'Logical', questions: 20 },
-        { roundNumber: 4, key: 'reasoning', name: 'Reasoning', questions: 20 }
+        { roundNumber: 1, key: 'numerical', name: 'Numerical', questions: 10 },
+        { roundNumber: 2, key: 'verbal', name: 'Verbal', questions: 10 },
+        { roundNumber: 3, key: 'logical', name: 'Logical', questions: 10 },
+        { roundNumber: 4, key: 'reasoning', name: 'Reasoning', questions: 10 }
       ]
     });
   });
@@ -607,7 +607,7 @@ async function createApp(options = {}) {
           attempt = await finalizeAttempt(db, attempt, true);
           await syncExcelFile(db);
           return res.status(409).json({
-            error: 'Your 30-minute test window has expired and your responses were automatically submitted.',
+            error: 'Your 25-minute test window has expired and your responses were automatically submitted.',
             status: attempt.status,
             submittedAt: attempt.submitted_at
           });
@@ -619,7 +619,7 @@ async function createApp(options = {}) {
         const startedAt = new Date(nowMs).toISOString();
         const expiresAt = new Date(nowMs + DURATION_SECONDS * 1000).toISOString();
         const questionCountRow = await db.queryOne('SELECT COUNT(*) AS cnt FROM questions');
-        const totalQuestions = questionCountRow ? Number(questionCountRow.cnt) : 80;
+        const totalQuestions = questionCountRow ? Number(questionCountRow.cnt) : 40;
 
         const attemptId = await db.insertReturningId(
           `

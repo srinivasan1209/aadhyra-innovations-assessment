@@ -184,11 +184,11 @@
         <div class="muted">${s.inProgressAttempts ?? 0} in progress</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Average Score (/80)</div>
+        <div class="kpi-label">Average Score (/40)</div>
         <div class="kpi-value">${s.avgTotal ?? 0}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Highest Score (/80)</div>
+        <div class="kpi-label">Highest Score (/40)</div>
         <div class="kpi-value">${s.highestTotal ?? 0}</div>
       </div>
     `;
@@ -201,12 +201,12 @@
     ];
     roundBars.innerHTML = rounds
       .map(([name, val]) => {
-        const pct = Math.min(100, Math.round((Number(val) / 20) * 100));
+        const pct = Math.min(100, Math.round((Number(val) / 10) * 100));
         return `
           <div class="bar-row">
             <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;">
               <span>${name}</span>
-              <span>${val} / 20</span>
+              <span>${val} / 10</span>
             </div>
             <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
           </div>
@@ -429,11 +429,11 @@
             </td>
             <td><span class="pill ${pillClass}">${escapeHtml(r.status)}</span></td>
             <td>${r.attempt_id ? formatDuration(r.time_taken_seconds) : '-'}</td>
-            <td>${done ? `${r.round1_score} / 20` : '-'}</td>
-            <td>${done ? `${r.round2_score} / 20` : '-'}</td>
-            <td>${done ? `${r.round3_score} / 20` : '-'}</td>
-            <td>${done ? `${r.round4_score} / 20` : '-'}</td>
-            <td><strong>${done ? `${r.total_score} / 80` : '-'}</strong></td>
+            <td>${done ? `${r.round1_score} / 10` : '-'}</td>
+            <td>${done ? `${r.round2_score} / 10` : '-'}</td>
+            <td>${done ? `${r.round3_score} / 10` : '-'}</td>
+            <td>${done ? `${r.round4_score} / 10` : '-'}</td>
+            <td><strong>${done ? `${r.total_score} / 40` : '-'}</strong></td>
             <td>${done ? `${Number(r.percentage || 0).toFixed(1)}%` : '-'}</td>
             <td>
               ${
@@ -477,12 +477,12 @@
           })
           .join('');
         openModal(
-          `Result Breakdown — ${a.full_name} (${a.total_score}/80)`,
+          `Result Breakdown — ${a.full_name} (${a.total_score}/40)`,
           `<p style="margin-top:0;">
-            <strong>R1 Numerical:</strong> ${a.round1_score}/20 &nbsp;|&nbsp;
-            <strong>R2 Verbal:</strong> ${a.round2_score}/20 &nbsp;|&nbsp;
-            <strong>R3 Logical:</strong> ${a.round3_score}/20 &nbsp;|&nbsp;
-            <strong>R4 Reasoning:</strong> ${a.round4_score}/20
+            <strong>R1 Numerical:</strong> ${a.round1_score}/10 &nbsp;|&nbsp;
+            <strong>R2 Verbal:</strong> ${a.round2_score}/10 &nbsp;|&nbsp;
+            <strong>R3 Logical:</strong> ${a.round3_score}/10 &nbsp;|&nbsp;
+            <strong>R4 Reasoning:</strong> ${a.round4_score}/10
           </p>
           <div class="table-wrap">
             <table>

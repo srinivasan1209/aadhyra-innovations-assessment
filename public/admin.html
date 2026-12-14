@@ -67,7 +67,7 @@
       <button type="button" class="tab-btn active" data-tab="overview">Overview</button>
       <button type="button" class="tab-btn" data-tab="enrollments">Enrollments &amp; Proofs</button>
       <button type="button" class="tab-btn" data-tab="results">Assessment Results</button>
-      <button type="button" class="tab-btn" data-tab="questions">Question Bank (80 MCQs)</button>
+      <button type="button" class="tab-btn" data-tab="questions">Question Bank (40 MCQs)</button>
       <button type="button" class="tab-btn" data-tab="emails">Email Logs &amp; Gmail SMTP</button>
     </div>
 
@@ -77,7 +77,7 @@
 
       <div class="form-grid">
         <div class="card">
-          <h3 style="margin-bottom:12px;">Round-Wise Average Performance (/20)</h3>
+          <h3 style="margin-bottom:12px;">Round-Wise Average Performance (/10)</h3>
           <div id="roundBars"></div>
         </div>
         <div class="card">
@@ -141,7 +141,7 @@
     <section id="tab-results" class="hidden">
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-          <h3 style="margin:0;">Assessment 1 Results (30 Mins · 4 Rounds · 80 MCQs)</h3>
+          <h3 style="margin:0;">Assessment 1 Results (25 Mins · 4 Rounds · 40 MCQs)</h3>
           <input type="search" id="resultsSearch" placeholder="Search candidate, email, domain..." style="width:260px;" />
         </div>
         <div class="table-wrap">
@@ -155,7 +155,7 @@
                 <th>R2 Verbal</th>
                 <th>R3 Logical</th>
                 <th>R4 Reasoning</th>
-                <th>Total (/80)</th>
+                <th>Total (/40)</th>
                 <th>%</th>
                 <th>Actions</th>
               </tr>
@@ -170,13 +170,13 @@
     <section id="tab-questions" class="hidden">
       <div class="card">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
-          <h3 style="margin:0;">Question Bank (80 MCQs)</h3>
+          <h3 style="margin:0;">Question Bank (40 MCQs)</h3>
           <select id="questionRoundFilter" style="width:230px;">
-            <option value="all">All Rounds (80)</option>
-            <option value="1">Round 1 — Numerical (20)</option>
-            <option value="2">Round 2 — Verbal (20)</option>
-            <option value="3">Round 3 — Logical (20)</option>
-            <option value="4">Round 4 — Reasoning (20)</option>
+            <option value="all">All Rounds (40)</option>
+            <option value="1">Round 1 — Numerical (10)</option>
+            <option value="2">Round 2 — Verbal (10)</option>
+            <option value="3">Round 3 — Logical (10)</option>
+            <option value="4">Round 4 — Reasoning (10)</option>
           </select>
         </div>
         <div class="table-wrap">
