@@ -43,8 +43,7 @@ async function buildWorkbook(db) {
   workbook.created = new Date();
   workbook.modified = new Date();
 
-  const rows = db
-    .prepare(`
+  const rows = await db.queryAll(`
       SELECT
         e.*,
         a.id AS attempt_id,
@@ -62,8 +61,7 @@ async function buildWorkbook(db) {
       FROM enrollments e
       LEFT JOIN attempts a ON a.enrollment_id = e.id
       ORDER BY e.id DESC
-    `)
-    .all();
+    `);
 
   // Sheet 1: Enrollments (24 columns reflecting every form detail)
   const enrollSheet = workbook.addWorksheet('Enrollments', {
@@ -237,6 +235,9 @@ function getSyncedExcelPath() {
 }
 
 async function syncExcelFile(db) {
+  if (db.kind === 'postgres') {
+    return null;
+  }
   const targetPath = getSyncedExcelPath();
   fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const workbook = await buildWorkbook(db);

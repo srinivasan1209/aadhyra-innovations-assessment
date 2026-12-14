@@ -817,28 +817,27 @@ const SEED_QUESTIONS = [
 
 /**
  * Seed the 80 default questions if the questions table is currently empty.
- * @param {import('node:sqlite').DatabaseSync} db
+ * @param {object} db
  */
-function seedQuestionsIfEmpty(db) {
-  const row = db.prepare('SELECT COUNT(*) AS cnt FROM questions').get();
-  if (row && row.cnt > 0) {
+async function seedQuestionsIfEmpty(db) {
+  const row = await db.queryOne('SELECT COUNT(*) AS cnt FROM questions');
+  if (row && Number(row.cnt) > 0) {
     return 0;
   }
 
   const now = new Date().toISOString();
-  const insertStmt = db.prepare(`
+  const sql = `
     INSERT INTO questions (
       round_number, round_key, round_label, question_order,
       question_text, option_a, option_b, option_c, option_d,
       correct_option, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  `;
 
-  db.exec('BEGIN');
-  try {
+  await db.withTransaction(async (tx) => {
     for (const item of SEED_QUESTIONS) {
       const meta = ROUND_META[item.round];
-      insertStmt.run(
+      await tx.execute(sql, [
         item.round,
         meta.key,
         meta.label,
@@ -850,13 +849,9 @@ function seedQuestionsIfEmpty(db) {
         item.d,
         item.correct,
         now
-      );
+      ]);
     }
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  });
 
   return SEED_QUESTIONS.length;
 }

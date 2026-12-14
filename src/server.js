@@ -25,8 +25,24 @@ const {
 
 const DURATION_SECONDS = 30 * 60; // 30 minutes (1800 seconds)
 const EXPIRY_GRACE_MS = 15 * 1000;
-const PAYMENT_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
+const PAYMENT_EXTENSIONS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.heic',
+  '.heif',
+  '.jfif',
+  '.gif',
+  '.bmp',
+  '.pdf'
+]);
 const RESUME_EXTENSIONS = new Set(['.pdf', '.doc', '.docx']);
+const RESUME_MIMES = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+]);
 
 const DOMAINS = [
   'Java Developer',
@@ -78,32 +94,32 @@ function sanitizeFilename(name) {
   return base.slice(-80) || 'upload';
 }
 
+function makeStoredFilename(originalName) {
+  return `${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${sanitizeFilename(originalName)}`;
+}
+
 function getUploadsRoot() {
   return process.env.UPLOADS_DIR || path.join(__dirname, '..', 'data', 'uploads');
 }
 
-function removeUploadedFiles(files) {
-  if (!files) return;
-  for (const field of Object.keys(files)) {
-    for (const file of files[field] || []) {
-      if (file && file.path && fs.existsSync(file.path)) {
-        try {
-          fs.unlinkSync(file.path);
-        } catch {
-          // ignore cleanup failure
-        }
-      }
-    }
-  }
+function isValidPaymentProof(file) {
+  if (!file) return false;
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const mime = String(file.mimetype || '').toLowerCase();
+  return PAYMENT_EXTENSIONS.has(ext) || mime.startsWith('image/') || mime === 'application/pdf';
+}
+
+function isValidResume(file) {
+  if (!file) return false;
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const mime = String(file.mimetype || '').toLowerCase();
+  return RESUME_EXTENSIONS.has(ext) || RESUME_MIMES.has(mime);
 }
 
 /**
  * Grade an attempt strictly server-side and persist scores.
- * @param {import('node:sqlite').DatabaseSync} db
- * @param {object} attempt
- * @param {boolean} timedOut
  */
-function finalizeAttempt(db, attempt, timedOut) {
+async function finalizeAttempt(db, attempt, timedOut) {
   if (attempt.status === 'completed' || attempt.status === 'timed_out') {
     return attempt;
   }
@@ -116,15 +132,16 @@ function finalizeAttempt(db, attempt, timedOut) {
   const rawSeconds = Math.max(0, Math.round((nowMs - startedMs) / 1000));
   const timeTakenSeconds = Math.min(DURATION_SECONDS, rawSeconds);
 
-  const gradedRows = db
-    .prepare(`
+  const gradedRows = await db.queryAll(
+    `
       SELECT q.round_number, q.correct_option, aa.selected_option
       FROM questions q
       LEFT JOIN attempt_answers aa
         ON aa.question_id = q.id AND aa.attempt_id = ?
       ORDER BY q.round_number ASC, q.question_order ASC
-    `)
-    .all(attempt.id);
+    `,
+    [attempt.id]
+  );
 
   let r1 = 0;
   let r2 = 0;
@@ -147,36 +164,41 @@ function finalizeAttempt(db, attempt, timedOut) {
   const percentage = Number(((totalScore / totalQuestions) * 100).toFixed(2));
   const finalStatus = isTimedOut ? 'timed_out' : 'completed';
 
-  db.prepare(`
-    UPDATE attempts
-    SET
-      status = ?,
-      submitted_at = ?,
-      time_taken_seconds = ?,
-      round1_score = ?,
-      round2_score = ?,
-      round3_score = ?,
-      round4_score = ?,
-      total_score = ?,
-      total_questions = ?,
-      percentage = ?
-    WHERE id = ?
-  `).run(
-    finalStatus,
-    submittedAt,
-    timeTakenSeconds,
-    r1,
-    r2,
-    r3,
-    r4,
-    totalScore,
-    totalQuestions,
-    percentage,
-    attempt.id
+  await db.execute(
+    `
+      UPDATE attempts
+      SET
+        status = ?,
+        submitted_at = ?,
+        time_taken_seconds = ?,
+        round1_score = ?,
+        round2_score = ?,
+        round3_score = ?,
+        round4_score = ?,
+        total_score = ?,
+        total_questions = ?,
+        percentage = ?
+      WHERE id = ?
+    `,
+    [
+      finalStatus,
+      submittedAt,
+      timeTakenSeconds,
+      r1,
+      r2,
+      r3,
+      r4,
+      totalScore,
+      totalQuestions,
+      percentage,
+      attempt.id
+    ]
   );
 
-  const updated = db.prepare('SELECT * FROM attempts WHERE id = ?').get(attempt.id);
-  updated.answeredCount = answeredCount;
+  const updated = await db.queryOne('SELECT * FROM attempts WHERE id = ?', [attempt.id]);
+  if (updated) {
+    updated.answeredCount = answeredCount;
+  }
   return updated;
 }
 
@@ -190,47 +212,22 @@ function getBaseUrl(req) {
   return `${proto}://${host}`;
 }
 
-function createApp(options = {}) {
-  const db = initDatabase(options.dbPath);
-  const seeded = seedQuestionsIfEmpty(db);
+async function createApp(options = {}) {
+  const db = await initDatabase(options.dbPath);
+  const seeded = await seedQuestionsIfEmpty(db);
 
   const uploadsRoot = getUploadsRoot();
   const paymentDir = path.join(uploadsRoot, 'payment-proofs');
   const resumeDir = path.join(uploadsRoot, 'resumes');
-  fs.mkdirSync(paymentDir, { recursive: true });
-  fs.mkdirSync(resumeDir, { recursive: true });
+  if (db.kind === 'sqlite') {
+    fs.mkdirSync(paymentDir, { recursive: true });
+    fs.mkdirSync(resumeDir, { recursive: true });
+  }
 
-  const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-      if (file.fieldname === 'payment_proof') cb(null, paymentDir);
-      else if (file.fieldname === 'resume') cb(null, resumeDir);
-      else cb(new Error('Unexpected upload field'));
-    },
-    filename: (req, file, cb) => {
-      const unique = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}-${sanitizeFilename(file.originalname)}`;
-      cb(null, unique);
-    }
-  });
-
+  // Memory storage + post-read validation prevents Multer from aborting sockets mid-upload ("Failed to fetch")
   const upload = multer({
-    storage,
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (req, file, cb) => {
-      const ext = path.extname(file.originalname || '').toLowerCase();
-      if (file.fieldname === 'payment_proof') {
-        if (!PAYMENT_EXTENSIONS.has(ext)) {
-          return cb(new Error('Payment proof must be JPG, PNG, WEBP, or PDF.'));
-        }
-        return cb(null, true);
-      }
-      if (file.fieldname === 'resume') {
-        if (!RESUME_EXTENSIONS.has(ext)) {
-          return cb(new Error('Resume must be PDF, DOC, or DOCX.'));
-        }
-        return cb(null, true);
-      }
-      return cb(new Error('Invalid file field.'));
-    }
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 20 * 1024 * 1024 }
   });
 
   const app = express();
@@ -244,6 +241,21 @@ function createApp(options = {}) {
   app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
   app.get('/assessment', (req, res) => res.sendFile(path.join(publicDir, 'assessment.html')));
   app.get('/admin', (req, res) => res.sendFile(path.join(publicDir, 'admin.html')));
+
+  // Health / wake-up check
+  app.get('/api/health', async (req, res) => {
+    try {
+      await db.queryOne('SELECT 1 AS ok');
+      return res.json({
+        ok: true,
+        db: db.kind,
+        persistent: db.kind === 'postgres',
+        timestamp: new Date().toISOString()
+      });
+    } catch (err) {
+      return res.status(500).json({ ok: false, error: err.message });
+    }
+  });
 
   // Public config
   app.get('/api/config', (req, res) => {
@@ -278,7 +290,9 @@ function createApp(options = {}) {
       ]);
       uploader(req, res, (err) => {
         if (err) {
-          removeUploadedFiles(req.files);
+          if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({ error: 'Each uploaded file must be under 20 MB.' });
+          }
           return res.status(400).json({ error: err.message || 'File upload failed.' });
         }
         next();
@@ -311,27 +325,21 @@ function createApp(options = {}) {
         const feeAmount = Number(process.env.REGISTRATION_FEE_AMOUNT || 299);
 
         if (!fullName || fullName.length < 2) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please enter your full name.' });
         }
         if (!OPPORTUNITY_TYPES.includes(opportunityType)) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please select Job or Internship.' });
         }
         if (!EXPERIENCE_LEVELS.includes(experienceLevel)) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please select Fresher or Experienced.' });
         }
         if (!DOMAINS.includes(domain)) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please select a valid Domain.' });
         }
         if (candidateType !== 'College' && candidateType !== 'Working') {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please select College or Working.' });
         }
         if (!organization || organization.length < 2) {
-          removeUploadedFiles(files);
           return res.status(400).json({
             error:
               candidateType === 'College'
@@ -340,91 +348,130 @@ function createApp(options = {}) {
           });
         }
         if (!EDUCATION_LEVELS.includes(educationLevel)) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please select your Education level (UG, PG, or Specialisation).' });
         }
         if (!skills || skills.length < 2) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please enter your skills.' });
         }
         if (!JOINING_OPTIONS.includes(preferredJoining)) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please select your Preferred Joining (Immediate, 15 Days, or 30 Days).' });
         }
         const digitsOnly = mobile.replace(/\D/g, '');
         if (digitsOnly.length < 10 || digitsOnly.length > 15) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Please enter a valid email address.' });
         }
         if (!proofFile) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Payment proof attachment is required.' });
         }
+        if (!isValidPaymentProof(proofFile)) {
+          return res.status(400).json({
+            error: 'Payment proof must be an image (JPG, PNG, WEBP, HEIC) or PDF.'
+          });
+        }
         if (!resumeFile) {
-          removeUploadedFiles(files);
           return res.status(400).json({ error: 'Resume upload is required.' });
         }
+        if (!isValidResume(resumeFile)) {
+          return res.status(400).json({
+            error: 'Resume must be PDF, DOC, or DOCX.'
+          });
+        }
         if (!termsAccepted) {
-          removeUploadedFiles(files);
           return res.status(400).json({
             error: 'You must accept the non-refundable Terms & Conditions (₹299 assessment and registration fee) before submitting.'
           });
         }
 
-        const existing = db.prepare('SELECT id FROM enrollments WHERE email = ?').get(email);
+        const existing = await db.queryOne('SELECT id FROM enrollments WHERE email = ?', [email]);
         if (existing) {
-          removeUploadedFiles(files);
           return res.status(409).json({
             error: `This email (${email}) is already enrolled for Assessment 1. You can go directly to the Assessment 1 Portal.`
           });
         }
 
         const now = new Date().toISOString();
-        const insert = db.prepare(`
-          INSERT INTO enrollments (
-            full_name, opportunity_type, experience_level, domain,
-            candidate_type, organization, department_or_role,
-            education_level, education_details, skills, preferred_joining, reference_name,
-            mobile, email, fee_amount, payment_scanner, transaction_id,
-            payment_proof_filename, payment_proof_original,
-            resume_filename, resume_original,
-            terms_accepted, payment_status, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)
-        `);
+        const proofStoredName = makeStoredFilename(proofFile.originalname);
+        const resumeStoredName = makeStoredFilename(resumeFile.originalname);
 
-        const result = insert.run(
-          fullName,
-          opportunityType,
-          experienceLevel,
-          domain,
-          candidateType,
-          organization,
-          departmentOrRole,
-          educationLevel,
-          educationDetails,
-          skills,
-          preferredJoining,
-          referenceName,
-          mobile,
-          email,
-          feeAmount,
-          scannerLabel,
-          transactionId,
-          proofFile.filename,
-          proofFile.originalname,
-          resumeFile.filename,
-          resumeFile.originalname,
-          1,
-          now
-        );
+        const enrollmentId = await db.withTransaction(async (tx) => {
+          await tx.execute(
+            `
+              INSERT INTO uploaded_files (
+                filename, category, original_name, mime_type, size_bytes, data, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            `,
+            [
+              proofStoredName,
+              'payment-proofs',
+              proofFile.originalname || 'payment-proof',
+              proofFile.mimetype || 'application/octet-stream',
+              proofFile.size || proofFile.buffer.length,
+              proofFile.buffer,
+              now
+            ]
+          );
 
-        const enrollment = db
-          .prepare('SELECT * FROM enrollments WHERE id = ?')
-          .get(Number(result.lastInsertRowid));
+          await tx.execute(
+            `
+              INSERT INTO uploaded_files (
+                filename, category, original_name, mime_type, size_bytes, data, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            `,
+            [
+              resumeStoredName,
+              'resumes',
+              resumeFile.originalname || 'resume',
+              resumeFile.mimetype || 'application/octet-stream',
+              resumeFile.size || resumeFile.buffer.length,
+              resumeFile.buffer,
+              now
+            ]
+          );
+
+          return tx.insertReturningId(
+            `
+              INSERT INTO enrollments (
+                full_name, opportunity_type, experience_level, domain,
+                candidate_type, organization, department_or_role,
+                education_level, education_details, skills, preferred_joining, reference_name,
+                mobile, email, fee_amount, payment_scanner, transaction_id,
+                payment_proof_filename, payment_proof_original,
+                resume_filename, resume_original,
+                terms_accepted, payment_status, created_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)
+            `,
+            [
+              fullName,
+              opportunityType,
+              experienceLevel,
+              domain,
+              candidateType,
+              organization,
+              departmentOrRole,
+              educationLevel,
+              educationDetails,
+              skills,
+              preferredJoining,
+              referenceName,
+              mobile,
+              email,
+              feeAmount,
+              scannerLabel,
+              transactionId,
+              proofStoredName,
+              proofFile.originalname,
+              resumeStoredName,
+              resumeFile.originalname,
+              1,
+              now
+            ]
+          );
+        });
+
+        const enrollment = await db.queryOne('SELECT * FROM enrollments WHERE id = ?', [enrollmentId]);
 
         const emailOutcome = await sendAssessmentEmail({
           db,
@@ -455,7 +502,11 @@ function createApp(options = {}) {
           portalUrl: emailOutcome.portalUrl
         });
       } catch (err) {
-        removeUploadedFiles(files);
+        if (err && (err.code === '23505' || String(err.message || '').includes('UNIQUE'))) {
+          return res.status(409).json({
+            error: 'This email is already enrolled for Assessment 1. You can go directly to the Assessment 1 Portal.'
+          });
+        }
         console.error('Enroll error:', err);
         return res.status(500).json({ error: 'Unable to complete enrollment right now.' });
       }
@@ -470,9 +521,10 @@ function createApp(options = {}) {
         return res.status(400).json({ error: 'Please enter a valid email address.' });
       }
 
-      const enrollment = db
-        .prepare('SELECT id, full_name, email, opportunity_type, domain, candidate_type, organization, created_at FROM enrollments WHERE email = ?')
-        .get(email);
+      const enrollment = await db.queryOne(
+        'SELECT id, full_name, email, opportunity_type, domain, candidate_type, organization, created_at FROM enrollments WHERE email = ?',
+        [email]
+      );
 
       if (!enrollment) {
         return res.status(404).json({
@@ -480,9 +532,10 @@ function createApp(options = {}) {
         });
       }
 
-      let attempt = db
-        .prepare('SELECT * FROM attempts WHERE enrollment_id = ?')
-        .get(enrollment.id);
+      let attempt = await db.queryOne(
+        'SELECT * FROM attempts WHERE enrollment_id = ?',
+        [enrollment.id]
+      );
 
       let remainingSeconds = DURATION_SECONDS;
       let status = 'not_started';
@@ -492,7 +545,7 @@ function createApp(options = {}) {
           const expiresMs = Date.parse(attempt.expires_at);
           const nowMs = Date.now();
           if (nowMs >= expiresMs) {
-            attempt = finalizeAttempt(db, attempt, true);
+            attempt = await finalizeAttempt(db, attempt, true);
             await syncExcelFile(db);
             status = attempt.status;
             remainingSeconds = 0;
@@ -526,17 +579,19 @@ function createApp(options = {}) {
         return res.status(400).json({ error: 'Registered email ID is required.' });
       }
 
-      const enrollment = db
-        .prepare('SELECT id, full_name, email, opportunity_type, domain, candidate_type, organization FROM enrollments WHERE email = ?')
-        .get(email);
+      const enrollment = await db.queryOne(
+        'SELECT id, full_name, email, opportunity_type, domain, candidate_type, organization FROM enrollments WHERE email = ?',
+        [email]
+      );
 
       if (!enrollment) {
         return res.status(404).json({ error: 'Email not found in enrollments.' });
       }
 
-      let attempt = db
-        .prepare('SELECT * FROM attempts WHERE enrollment_id = ?')
-        .get(enrollment.id);
+      let attempt = await db.queryOne(
+        'SELECT * FROM attempts WHERE enrollment_id = ?',
+        [enrollment.id]
+      );
 
       if (attempt && (attempt.status === 'completed' || attempt.status === 'timed_out')) {
         return res.status(409).json({
@@ -549,7 +604,7 @@ function createApp(options = {}) {
       if (attempt && attempt.status === 'in_progress') {
         const expiresMs = Date.parse(attempt.expires_at);
         if (Date.now() >= expiresMs) {
-          attempt = finalizeAttempt(db, attempt, true);
+          attempt = await finalizeAttempt(db, attempt, true);
           await syncExcelFile(db);
           return res.status(409).json({
             error: 'Your 30-minute test window has expired and your responses were automatically submitted.',
@@ -563,38 +618,33 @@ function createApp(options = {}) {
         const nowMs = Date.now();
         const startedAt = new Date(nowMs).toISOString();
         const expiresAt = new Date(nowMs + DURATION_SECONDS * 1000).toISOString();
-        const questionCountRow = db.prepare('SELECT COUNT(*) AS cnt FROM questions').get();
-        const totalQuestions = questionCountRow ? questionCountRow.cnt : 80;
+        const questionCountRow = await db.queryOne('SELECT COUNT(*) AS cnt FROM questions');
+        const totalQuestions = questionCountRow ? Number(questionCountRow.cnt) : 80;
 
-        const insertAttempt = db.prepare(`
-          INSERT INTO attempts (
-            enrollment_id, email, status, started_at, expires_at, total_questions
-          ) VALUES (?, ?, 'in_progress', ?, ?, ?)
-        `);
-        const info = insertAttempt.run(
-          enrollment.id,
-          enrollment.email,
-          startedAt,
-          expiresAt,
-          totalQuestions
+        const attemptId = await db.insertReturningId(
+          `
+            INSERT INTO attempts (
+              enrollment_id, email, status, started_at, expires_at, total_questions
+            ) VALUES (?, ?, 'in_progress', ?, ?, ?)
+          `,
+          [enrollment.id, enrollment.email, startedAt, expiresAt, totalQuestions]
         );
-        attempt = db.prepare('SELECT * FROM attempts WHERE id = ?').get(Number(info.lastInsertRowid));
+        attempt = await db.queryOne('SELECT * FROM attempts WHERE id = ?', [attemptId]);
       }
 
       // IMPORTANT: Never select or send correct_option to candidate!
-      const questions = db
-        .prepare(`
-          SELECT
-            id, round_number, round_key, round_label, question_order,
-            question_text, option_a, option_b, option_c, option_d
-          FROM questions
-          ORDER BY round_number ASC, question_order ASC
-        `)
-        .all();
+      const questions = await db.queryAll(`
+        SELECT
+          id, round_number, round_key, round_label, question_order,
+          question_text, option_a, option_b, option_c, option_d
+        FROM questions
+        ORDER BY round_number ASC, question_order ASC
+      `);
 
-      const savedRows = db
-        .prepare('SELECT question_id, selected_option, flagged FROM attempt_answers WHERE attempt_id = ?')
-        .all(attempt.id);
+      const savedRows = await db.queryAll(
+        'SELECT question_id, selected_option, flagged FROM attempt_answers WHERE attempt_id = ?',
+        [attempt.id]
+      );
 
       const savedAnswers = {};
       for (const row of savedRows) {
@@ -640,9 +690,10 @@ function createApp(options = {}) {
         return res.status(400).json({ error: 'Invalid option selected.' });
       }
 
-      const attempt = db
-        .prepare('SELECT * FROM attempts WHERE id = ? AND email = ?')
-        .get(attemptId, email);
+      const attempt = await db.queryOne(
+        'SELECT * FROM attempts WHERE id = ? AND email = ?',
+        [attemptId, email]
+      );
 
       if (!attempt) {
         return res.status(404).json({ error: 'Assessment attempt not found.' });
@@ -652,25 +703,28 @@ function createApp(options = {}) {
       }
 
       if (Date.now() > Date.parse(attempt.expires_at) + EXPIRY_GRACE_MS) {
-        finalizeAttempt(db, attempt, true);
+        await finalizeAttempt(db, attempt, true);
         await syncExcelFile(db);
         return res.status(409).json({ error: 'Time expired. Assessment auto-submitted.' });
       }
 
-      const qExists = db.prepare('SELECT id FROM questions WHERE id = ?').get(questionId);
+      const qExists = await db.queryOne('SELECT id FROM questions WHERE id = ?', [questionId]);
       if (!qExists) {
         return res.status(404).json({ error: 'Question not found.' });
       }
 
       const now = new Date().toISOString();
-      db.prepare(`
-        INSERT INTO attempt_answers (attempt_id, question_id, selected_option, flagged, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT(attempt_id, question_id) DO UPDATE SET
-          selected_option = excluded.selected_option,
-          flagged = excluded.flagged,
-          updated_at = excluded.updated_at
-      `).run(attemptId, questionId, selectedOption, flagged, now);
+      await db.execute(
+        `
+          INSERT INTO attempt_answers (attempt_id, question_id, selected_option, flagged, updated_at)
+          VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT(attempt_id, question_id) DO UPDATE SET
+            selected_option = excluded.selected_option,
+            flagged = excluded.flagged,
+            updated_at = excluded.updated_at
+        `,
+        [attemptId, questionId, selectedOption, flagged, now]
+      );
 
       return res.json({ ok: true, savedAt: now });
     } catch (err) {
@@ -690,9 +744,10 @@ function createApp(options = {}) {
         return res.status(400).json({ error: 'Missing attempt identifier.' });
       }
 
-      let attempt = db
-        .prepare('SELECT * FROM attempts WHERE id = ? AND email = ?')
-        .get(attemptId, email);
+      const attempt = await db.queryOne(
+        'SELECT * FROM attempts WHERE id = ? AND email = ?',
+        [attemptId, email]
+      );
 
       if (!attempt) {
         return res.status(404).json({ error: 'Assessment attempt not found.' });
@@ -700,53 +755,52 @@ function createApp(options = {}) {
 
       if (attempt.status === 'in_progress' && finalAnswers) {
         const now = new Date().toISOString();
-        const upsert = db.prepare(`
-          INSERT INTO attempt_answers (attempt_id, question_id, selected_option, flagged, updated_at)
-          VALUES (?, ?, ?, ?, ?)
-          ON CONFLICT(attempt_id, question_id) DO UPDATE SET
-            selected_option = excluded.selected_option,
-            flagged = excluded.flagged,
-            updated_at = excluded.updated_at
-        `);
-        const validQ = db.prepare('SELECT id FROM questions WHERE id = ?');
+        const validRows = await db.queryAll('SELECT id FROM questions');
+        const validIds = new Set(validRows.map((r) => Number(r.id)));
 
-        db.exec('BEGIN');
-        try {
+        await db.withTransaction(async (tx) => {
           for (const [qIdRaw, ansObj] of Object.entries(finalAnswers)) {
             const qId = Number(qIdRaw);
-            if (!qId || !validQ.get(qId)) continue;
+            if (!qId || !validIds.has(qId)) continue;
             const opt =
               ansObj && ansObj.selectedOption
                 ? String(ansObj.selectedOption).toUpperCase()
                 : null;
             if (opt !== null && !['A', 'B', 'C', 'D'].includes(opt)) continue;
             const flag = ansObj && ansObj.flagged ? 1 : 0;
-            upsert.run(attemptId, qId, opt, flag, now);
+            await tx.execute(
+              `
+                INSERT INTO attempt_answers (attempt_id, question_id, selected_option, flagged, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(attempt_id, question_id) DO UPDATE SET
+                  selected_option = excluded.selected_option,
+                  flagged = excluded.flagged,
+                  updated_at = excluded.updated_at
+              `,
+              [attemptId, qId, opt, flag, now]
+            );
           }
-          db.exec('COMMIT');
-        } catch (err) {
-          db.exec('ROLLBACK');
-          throw err;
-        }
+        });
       }
 
       const wasInProgress = attempt.status === 'in_progress';
-      const finalized = finalizeAttempt(db, attempt, timedOut);
+      const finalized = await finalizeAttempt(db, attempt, timedOut);
 
       if (wasInProgress) {
         await syncExcelFile(db);
       }
 
-      const answeredRow = db
-        .prepare('SELECT COUNT(*) AS cnt FROM attempt_answers WHERE attempt_id = ? AND selected_option IS NOT NULL')
-        .get(attemptId);
+      const answeredRow = await db.queryOne(
+        'SELECT COUNT(*) AS cnt FROM attempt_answers WHERE attempt_id = ? AND selected_option IS NOT NULL',
+        [attemptId]
+      );
 
       return res.json({
         ok: true,
         status: finalized.status,
         submittedAt: finalized.submitted_at,
         timeTakenSeconds: finalized.time_taken_seconds,
-        answeredCount: finalized.answeredCount ?? (answeredRow ? answeredRow.cnt : 0),
+        answeredCount: finalized.answeredCount ?? (answeredRow ? Number(answeredRow.cnt) : 0),
         totalQuestions: finalized.total_questions,
         message: 'Your Assessment 1 responses have been submitted and recorded in the Admin Dashboard.'
       });
@@ -784,81 +838,85 @@ function createApp(options = {}) {
     return res.json({ authenticated: true, email: admin.email });
   });
 
-  app.get('/api/admin/dashboard', requireAdmin, (req, res) => {
-    const feeAmount = Number(process.env.REGISTRATION_FEE_AMOUNT || 299);
-    const totalEnrollments = db.prepare('SELECT COUNT(*) AS cnt FROM enrollments').get().cnt;
-    const verifiedPayments = db
-      .prepare("SELECT COUNT(*) AS cnt FROM enrollments WHERE payment_status = 'Verified'")
-      .get().cnt;
-    const pendingPayments = db
-      .prepare("SELECT COUNT(*) AS cnt FROM enrollments WHERE payment_status = 'Pending'")
-      .get().cnt;
-    const completedAttempts = db
-      .prepare("SELECT COUNT(*) AS cnt FROM attempts WHERE status IN ('completed','timed_out')")
-      .get().cnt;
-    const inProgressAttempts = db
-      .prepare("SELECT COUNT(*) AS cnt FROM attempts WHERE status = 'in_progress'")
-      .get().cnt;
+  app.get('/api/admin/dashboard', requireAdmin, async (req, res) => {
+    try {
+      const feeAmount = Number(process.env.REGISTRATION_FEE_AMOUNT || 299);
+      const totalEnrollments = Number((await db.queryOne('SELECT COUNT(*) AS cnt FROM enrollments'))?.cnt || 0);
+      const verifiedPayments = Number(
+        (await db.queryOne("SELECT COUNT(*) AS cnt FROM enrollments WHERE payment_status = 'Verified'"))?.cnt || 0
+      );
+      const pendingPayments = Number(
+        (await db.queryOne("SELECT COUNT(*) AS cnt FROM enrollments WHERE payment_status = 'Pending'"))?.cnt || 0
+      );
+      const completedAttempts = Number(
+        (await db.queryOne("SELECT COUNT(*) AS cnt FROM attempts WHERE status IN ('completed','timed_out')"))?.cnt || 0
+      );
+      const inProgressAttempts = Number(
+        (await db.queryOne("SELECT COUNT(*) AS cnt FROM attempts WHERE status = 'in_progress'"))?.cnt || 0
+      );
 
-    const avgRow = db
-      .prepare(`
+      const avgRow = await db.queryOne(`
         SELECT
-          ROUND(AVG(round1_score), 2) AS avg_r1,
-          ROUND(AVG(round2_score), 2) AS avg_r2,
-          ROUND(AVG(round3_score), 2) AS avg_r3,
-          ROUND(AVG(round4_score), 2) AS avg_r4,
-          ROUND(AVG(total_score), 2) AS avg_total,
+          AVG(round1_score) AS avg_r1,
+          AVG(round2_score) AS avg_r2,
+          AVG(round3_score) AS avg_r3,
+          AVG(round4_score) AS avg_r4,
+          AVG(total_score) AS avg_total,
           MAX(total_score) AS max_total
         FROM attempts
         WHERE status IN ('completed','timed_out')
-      `)
-      .get();
+      `);
 
-    const emailCount = db.prepare('SELECT COUNT(*) AS cnt FROM email_logs').get().cnt;
+      const emailCount = Number((await db.queryOne('SELECT COUNT(*) AS cnt FROM email_logs'))?.cnt || 0);
+      const round2Dec = (v) => Number(Number(v || 0).toFixed(2));
 
-    return res.json({
-      ok: true,
-      adminEmail: getAdminEmail(),
-      registrationFee: process.env.REGISTRATION_FEE || `₹${feeAmount}`,
-      registrationFeeAmount: feeAmount,
-      verifiedFeeTotal: verifiedPayments * feeAmount,
-      smtpConfigured: isSmtpConfigured(),
-      excelPath: getSyncedExcelPath(),
-      stats: {
-        totalEnrollments,
-        verifiedPayments,
-        pendingPayments,
-        completedAttempts,
-        inProgressAttempts,
-        notStarted: Math.max(0, totalEnrollments - completedAttempts - inProgressAttempts),
-        emailCount,
-        avgRound1: avgRow?.avg_r1 ?? 0,
-        avgRound2: avgRow?.avg_r2 ?? 0,
-        avgRound3: avgRow?.avg_r3 ?? 0,
-        avgRound4: avgRow?.avg_r4 ?? 0,
-        avgTotal: avgRow?.avg_total ?? 0,
-        highestTotal: avgRow?.max_total ?? 0
-      }
-    });
+      return res.json({
+        ok: true,
+        adminEmail: getAdminEmail(),
+        registrationFee: process.env.REGISTRATION_FEE || `₹${feeAmount}`,
+        registrationFeeAmount: feeAmount,
+        verifiedFeeTotal: verifiedPayments * feeAmount,
+        smtpConfigured: isSmtpConfigured(),
+        dbMode: db.kind,
+        isPersistent: db.kind === 'postgres',
+        excelPath: db.kind === 'postgres' ? 'Generated on-demand from PostgreSQL' : getSyncedExcelPath(),
+        stats: {
+          totalEnrollments,
+          verifiedPayments,
+          pendingPayments,
+          completedAttempts,
+          inProgressAttempts,
+          notStarted: Math.max(0, totalEnrollments - completedAttempts - inProgressAttempts),
+          emailCount,
+          avgRound1: round2Dec(avgRow?.avg_r1),
+          avgRound2: round2Dec(avgRow?.avg_r2),
+          avgRound3: round2Dec(avgRow?.avg_r3),
+          avgRound4: round2Dec(avgRow?.avg_r4),
+          avgTotal: round2Dec(avgRow?.avg_total),
+          highestTotal: Number(avgRow?.max_total || 0)
+        }
+      });
+    } catch (err) {
+      console.error('Dashboard error:', err);
+      return res.status(500).json({ error: 'Unable to load dashboard stats.' });
+    }
   });
 
-  app.get('/api/admin/enrollments', requireAdmin, (req, res) => {
-    const rows = db
-      .prepare(`
-        SELECT
-          e.*,
-          a.id AS attempt_id,
-          a.status AS attempt_status,
-          a.started_at,
-          a.submitted_at,
-          a.total_score,
-          a.total_questions,
-          a.percentage
-        FROM enrollments e
-        LEFT JOIN attempts a ON a.enrollment_id = e.id
-        ORDER BY e.id DESC
-      `)
-      .all();
+  app.get('/api/admin/enrollments', requireAdmin, async (req, res) => {
+    const rows = await db.queryAll(`
+      SELECT
+        e.*,
+        a.id AS attempt_id,
+        a.status AS attempt_status,
+        a.started_at,
+        a.submitted_at,
+        a.total_score,
+        a.total_questions,
+        a.percentage
+      FROM enrollments e
+      LEFT JOIN attempts a ON a.enrollment_id = e.id
+      ORDER BY e.id DESC
+    `);
     return res.json({ ok: true, enrollments: rows });
   });
 
@@ -868,18 +926,18 @@ function createApp(options = {}) {
     if (!['Pending', 'Verified', 'Rejected'].includes(status)) {
       return res.status(400).json({ error: 'Invalid payment status.' });
     }
-    const existing = db.prepare('SELECT id FROM enrollments WHERE id = ?').get(id);
+    const existing = await db.queryOne('SELECT id FROM enrollments WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Enrollment not found.' });
     }
-    db.prepare('UPDATE enrollments SET payment_status = ? WHERE id = ?').run(status, id);
+    await db.execute('UPDATE enrollments SET payment_status = ? WHERE id = ?', [status, id]);
     await syncExcelFile(db);
     return res.json({ ok: true, id, payment_status: status });
   });
 
   app.post('/api/admin/enrollments/:id/resend-email', requireAdmin, async (req, res) => {
     const id = Number(req.params.id);
-    const enrollment = db.prepare('SELECT * FROM enrollments WHERE id = ?').get(id);
+    const enrollment = await db.queryOne('SELECT * FROM enrollments WHERE id = ?', [id]);
     if (!enrollment) {
       return res.status(404).json({ error: 'Enrollment not found.' });
     }
@@ -891,60 +949,59 @@ function createApp(options = {}) {
     return res.json({ ok: true, emailOutcome: outcome });
   });
 
-  app.get('/api/admin/results', requireAdmin, (req, res) => {
-    const rows = db
-      .prepare(`
-        SELECT
-          e.id AS enrollment_id,
-          e.full_name,
-          e.email,
-          e.mobile,
-          e.opportunity_type,
-          e.experience_level,
-          e.domain,
-          e.candidate_type,
-          e.organization,
-          e.payment_status,
-          a.id AS attempt_id,
-          COALESCE(a.status, 'not_started') AS status,
-          a.started_at,
-          a.submitted_at,
-          a.time_taken_seconds,
-          a.round1_score,
-          a.round2_score,
-          a.round3_score,
-          a.round4_score,
-          a.total_score,
-          a.total_questions,
-          a.percentage
-        FROM enrollments e
-        LEFT JOIN attempts a ON a.enrollment_id = e.id
-        ORDER BY
-          CASE WHEN a.total_score IS NULL THEN 1 ELSE 0 END ASC,
-          a.total_score DESC,
-          e.id DESC
-      `)
-      .all();
+  app.get('/api/admin/results', requireAdmin, async (req, res) => {
+    const rows = await db.queryAll(`
+      SELECT
+        e.id AS enrollment_id,
+        e.full_name,
+        e.email,
+        e.mobile,
+        e.opportunity_type,
+        e.experience_level,
+        e.domain,
+        e.candidate_type,
+        e.organization,
+        e.payment_status,
+        a.id AS attempt_id,
+        COALESCE(a.status, 'not_started') AS status,
+        a.started_at,
+        a.submitted_at,
+        a.time_taken_seconds,
+        a.round1_score,
+        a.round2_score,
+        a.round3_score,
+        a.round4_score,
+        a.total_score,
+        a.total_questions,
+        a.percentage
+      FROM enrollments e
+      LEFT JOIN attempts a ON a.enrollment_id = e.id
+      ORDER BY
+        CASE WHEN a.total_score IS NULL THEN 1 ELSE 0 END ASC,
+        a.total_score DESC,
+        e.id DESC
+    `);
     return res.json({ ok: true, results: rows });
   });
 
-  app.get('/api/admin/results/:attemptId', requireAdmin, (req, res) => {
+  app.get('/api/admin/results/:attemptId', requireAdmin, async (req, res) => {
     const attemptId = Number(req.params.attemptId);
-    const attempt = db
-      .prepare(`
+    const attempt = await db.queryOne(
+      `
         SELECT a.*, e.full_name, e.opportunity_type, e.domain, e.candidate_type, e.organization, e.mobile
         FROM attempts a
         JOIN enrollments e ON e.id = a.enrollment_id
         WHERE a.id = ?
-      `)
-      .get(attemptId);
+      `,
+      [attemptId]
+    );
 
     if (!attempt) {
       return res.status(404).json({ error: 'Attempt not found.' });
     }
 
-    const breakdown = db
-      .prepare(`
+    const breakdown = await db.queryAll(
+      `
         SELECT
           q.id AS question_id,
           q.round_number,
@@ -962,38 +1019,38 @@ function createApp(options = {}) {
         LEFT JOIN attempt_answers aa
           ON aa.question_id = q.id AND aa.attempt_id = ?
         ORDER BY q.round_number ASC, q.question_order ASC
-      `)
-      .all(attemptId);
+      `,
+      [attemptId]
+    );
 
     return res.json({ ok: true, attempt, breakdown });
   });
 
   app.delete('/api/admin/results/:attemptId', requireAdmin, async (req, res) => {
     const attemptId = Number(req.params.attemptId);
-    const existing = db.prepare('SELECT id FROM attempts WHERE id = ?').get(attemptId);
+    const existing = await db.queryOne('SELECT id FROM attempts WHERE id = ?', [attemptId]);
     if (!existing) {
       return res.status(404).json({ error: 'Attempt not found.' });
     }
-    db.prepare('DELETE FROM attempts WHERE id = ?').run(attemptId);
+    await db.execute('DELETE FROM attempts WHERE id = ?', [attemptId]);
     await syncExcelFile(db);
     return res.json({ ok: true, message: 'Candidate attempt reset successfully.' });
   });
 
-  app.get('/api/admin/questions', requireAdmin, (req, res) => {
+  app.get('/api/admin/questions', requireAdmin, async (req, res) => {
     const round = req.query.round ? Number(req.query.round) : null;
     const rows = round
-      ? db
-          .prepare('SELECT * FROM questions WHERE round_number = ? ORDER BY question_order ASC')
-          .all(round)
-      : db
-          .prepare('SELECT * FROM questions ORDER BY round_number ASC, question_order ASC')
-          .all();
+      ? await db.queryAll(
+          'SELECT * FROM questions WHERE round_number = ? ORDER BY question_order ASC',
+          [round]
+        )
+      : await db.queryAll('SELECT * FROM questions ORDER BY round_number ASC, question_order ASC');
     return res.json({ ok: true, questions: rows });
   });
 
-  app.put('/api/admin/questions/:id', requireAdmin, (req, res) => {
+  app.put('/api/admin/questions/:id', requireAdmin, async (req, res) => {
     const id = Number(req.params.id);
-    const existing = db.prepare('SELECT * FROM questions WHERE id = ?').get(id);
+    const existing = await db.queryOne('SELECT * FROM questions WHERE id = ?', [id]);
     if (!existing) {
       return res.status(404).json({ error: 'Question not found.' });
     }
@@ -1013,25 +1070,26 @@ function createApp(options = {}) {
     }
 
     const now = new Date().toISOString();
-    db.prepare(`
-      UPDATE questions
-      SET question_text = ?, option_a = ?, option_b = ?, option_c = ?, option_d = ?, correct_option = ?, updated_at = ?
-      WHERE id = ?
-    `).run(questionText, optionA, optionB, optionC, optionD, correctOption, now, id);
+    await db.execute(
+      `
+        UPDATE questions
+        SET question_text = ?, option_a = ?, option_b = ?, option_c = ?, option_d = ?, correct_option = ?, updated_at = ?
+        WHERE id = ?
+      `,
+      [questionText, optionA, optionB, optionC, optionD, correctOption, now, id]
+    );
 
-    const updated = db.prepare('SELECT * FROM questions WHERE id = ?').get(id);
+    const updated = await db.queryOne('SELECT * FROM questions WHERE id = ?', [id]);
     return res.json({ ok: true, question: updated });
   });
 
-  app.get('/api/admin/emails', requireAdmin, (req, res) => {
-    const emails = db
-      .prepare('SELECT * FROM email_logs ORDER BY id DESC LIMIT 200')
-      .all();
+  app.get('/api/admin/emails', requireAdmin, async (req, res) => {
+    const emails = await db.queryAll('SELECT * FROM email_logs ORDER BY id DESC LIMIT 200');
     return res.json({ ok: true, smtpConfigured: isSmtpConfigured(), emails });
   });
 
-  // Protected uploaded file streaming (strictly admin-only)
-  app.get('/api/admin/files/:type/:filename', requireAdmin, (req, res) => {
+  // Protected uploaded file streaming (DB first, then local disk fallback)
+  app.get('/api/admin/files/:type/:filename', requireAdmin, async (req, res) => {
     const type = req.params.type;
     if (type !== 'resumes' && type !== 'payment-proofs') {
       return res.status(400).json({ error: 'Invalid file category.' });
@@ -1040,6 +1098,21 @@ function createApp(options = {}) {
     if (!safeName || safeName !== req.params.filename) {
       return res.status(400).json({ error: 'Invalid filename.' });
     }
+
+    const stored = await db.queryOne(
+      'SELECT original_name, mime_type, data FROM uploaded_files WHERE filename = ? AND category = ?',
+      [safeName, type]
+    );
+    if (stored && stored.data) {
+      const buf = Buffer.isBuffer(stored.data) ? stored.data : Buffer.from(stored.data);
+      res.setHeader('Content-Type', stored.mime_type || 'application/octet-stream');
+      res.setHeader(
+        'Content-Disposition',
+        `inline; filename="${sanitizeFilename(stored.original_name || safeName)}"`
+      );
+      return res.send(buf);
+    }
+
     const baseDir = path.resolve(uploadsRoot, type);
     const targetPath = path.resolve(baseDir, safeName);
     if (!targetPath.startsWith(baseDir + path.sep)) {
@@ -1060,7 +1133,7 @@ function createApp(options = {}) {
       );
       res.setHeader(
         'Content-Disposition',
-        `attachment; filename="Aadhyra-Assessment-1-Records.xlsx"`
+        'attachment; filename="Aadhyra-Assessment-1-Records.xlsx"'
       );
       return res.send(Buffer.from(buffer));
     } catch (err) {
@@ -1074,16 +1147,19 @@ function createApp(options = {}) {
 
 if (require.main === module) {
   const port = Number(process.env.PORT || 3000);
-  const { app, db, seeded } = createApp();
-  syncExcelFile(db)
-    .then(() => {
+  createApp()
+    .then(async ({ app, db, seeded }) => {
+      await syncExcelFile(db);
       app.listen(port, () => {
         console.log(`Aadhyra Innovations Assessment 1 running on http://localhost:${port}`);
+        console.log(`- Database Mode   : ${db.kind === 'postgres' ? 'PostgreSQL (Persistent)' : 'Local SQLite'}`);
         console.log(`- Enrollment Form : http://localhost:${port}/`);
         console.log(`- Assessment Portal: http://localhost:${port}/assessment`);
         console.log(`- Admin Dashboard : http://localhost:${port}/admin (${getAdminEmail()})`);
         console.log(`- Questions Seeded: ${seeded > 0 ? seeded : 'already initialized (80)'}`);
-        console.log(`- Synced Excel    : ${getSyncedExcelPath()} (${EXCEL_FILENAME})`);
+        if (db.kind === 'sqlite') {
+          console.log(`- Synced Excel    : ${getSyncedExcelPath()} (${EXCEL_FILENAME})`);
+        }
       });
     })
     .catch((err) => {

@@ -39,7 +39,8 @@ process.env.ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Aadhyra@2026';
 process.env.SMTP_PASS = '';
 
 const { createApp } = require('../src/server.js');
-const { app, db, seeded } = createApp({ dbPath: testDbPath });
+const { convertPlaceholders } = require('../src/db.js');
+const { app, db, seeded } = await createApp({ dbPath: testDbPath });
 
 let server;
 
@@ -51,6 +52,17 @@ try {
   });
 
   const base = 'http://127.0.0.1:3456';
+
+  // 0. Health endpoint & PostgreSQL placeholder conversion
+  const healthRes = await fetch(`${base}/api/health`);
+  assert.equal(healthRes.status, 200);
+  const health = await healthRes.json();
+  assert.equal(health.ok, true);
+  assert.equal(health.db, 'sqlite');
+  assert.equal(
+    convertPlaceholders("SELECT * FROM t WHERE a = ? AND b = '?' AND c = ?"),
+    "SELECT * FROM t WHERE a = $1 AND b = '?' AND c = $2"
+  );
 
   // 1. Public pages, logo, & cleaned scanner images
   for (const route of [
@@ -131,6 +143,17 @@ try {
     body: buildEnrollForm('noterms@example.com', false)
   });
   assert.equal(noTermsRes.status, 400, 'Missing terms acceptance must fail with 400');
+
+  // Invalid resume extension must return clean JSON 400 without socket reset
+  const badResumeFd = buildEnrollForm('badresume@example.com', true);
+  badResumeFd.set('resume', new Blob(['hello'], { type: 'text/plain' }), 'notes.txt');
+  const badResumeRes = await fetch(`${base}/api/enroll`, {
+    method: 'POST',
+    body: badResumeFd
+  });
+  assert.equal(badResumeRes.status, 400);
+  const badResumeJson = await badResumeRes.json();
+  assert.ok(badResumeJson.error.includes('Resume must be PDF'));
 
   const enrollRes = await fetch(`${base}/api/enroll`, {
     method: 'POST',
@@ -282,6 +305,9 @@ try {
     headers: { Cookie: cookieHeader }
   });
   assert.equal(authFile.status, 200);
+  assert.equal(authFile.headers.get('content-type'), 'image/png');
+  const authBuf = Buffer.from(await authFile.arrayBuffer());
+  assert.equal(authBuf.length, pngBytes.length);
 
   // Verify admin results & exact round scores + domain/opportunity
   const resultsRes = await fetch(`${base}/api/admin/results`, {
@@ -350,6 +376,6 @@ try {
   if (server) {
     await new Promise((resolve) => server.close(resolve));
   }
-  db.close();
+  await db.close();
   cleanupTestArtifacts();
 }

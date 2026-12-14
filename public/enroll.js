@@ -29,6 +29,11 @@
     })
     .catch(() => {});
 
+  // Keep Render free instance awake while candidate fills form / pays via UPI
+  setInterval(() => {
+    fetch('/api/health').catch(() => {});
+  }, 3 * 60 * 1000);
+
   // Toggle labels between College and Working
   document.querySelectorAll('input[name="candidate_type"]').forEach((radio) => {
     radio.addEventListener('change', () => {
@@ -86,6 +91,93 @@
     }
   });
 
+  /**
+   * Compress oversized mobile photos (> 1.5 MB) to JPEG <= 1600px so 4G uploads don't drop.
+   * Falls back safely to the original file for PDFs or formats canvas cannot decode (e.g. HEIC).
+   */
+  async function compressImageIfNeeded(file) {
+    if (!file || !file.type || !file.type.startsWith('image/') || file.size <= 1.5 * 1024 * 1024) {
+      return file;
+    }
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('read failed'));
+        reader.readAsDataURL(file);
+      });
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('decode failed'));
+        el.src = dataUrl;
+      });
+      const maxDim = 1600;
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+      if (!width || !height) return file;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+      if (!blob) return file;
+      const base = (file.name || 'payment-proof').replace(/\.[^.]+$/, '');
+      return new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
+    } catch {
+      return file;
+    }
+  }
+
+  async function buildSubmissionFormData() {
+    const fd = new FormData(form);
+    fd.set('terms_accepted', termsAccepted.checked ? 'true' : 'false');
+    const proofFile = paymentProofInput.files && paymentProofInput.files[0];
+    if (proofFile) {
+      const optimized = await compressImageIfNeeded(proofFile);
+      fd.set('payment_proof', optimized, optimized.name || 'payment-proof.jpg');
+    }
+    return fd;
+  }
+
+  async function postEnrollWithWakeup(fd) {
+    // Wake up server first in case Render spun down while user was paying
+    await fetch('/api/health').catch(() => {});
+
+    let res;
+    try {
+      res = await fetch('/api/enroll', { method: 'POST', body: fd });
+    } catch {
+      submitBtn.textContent = 'Waking server & retrying...';
+      await new Promise((r) => setTimeout(r, 1500));
+      await fetch('/api/health').catch(() => {});
+      res = await fetch('/api/enroll', { method: 'POST', body: fd });
+    }
+
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      throw new Error(
+        res.status >= 500
+          ? 'Server is waking up or temporarily busy. Please click Submit once more.'
+          : 'Unexpected response from server. Please try again.'
+      );
+    }
+
+    if (!res.ok) {
+      throw new Error(data.error || 'Submission failed.');
+    }
+    return data;
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     formError.classList.add('hidden');
@@ -102,18 +194,8 @@
     submitBtn.textContent = 'Submitting Enrollment...';
 
     try {
-      const fd = new FormData(form);
-      fd.set('terms_accepted', termsAccepted.checked ? 'true' : 'false');
-
-      const res = await fetch('/api/enroll', {
-        method: 'POST',
-        body: fd
-      });
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Submission failed.');
-      }
+      const fd = await buildSubmissionFormData();
+      const data = await postEnrollWithWakeup(fd);
 
       form.classList.add('hidden');
       successCard.classList.remove('hidden');
@@ -140,7 +222,11 @@
       goToTestBtn.href = data.testUrl || `/assessment?email=${encodeURIComponent(data.enrollment.email)}`;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      formError.textContent = err.message || 'Could not submit enrollment.';
+      const msg =
+        err && err.name === 'TypeError'
+          ? 'Network connection dropped while uploading. Please check your internet and click Submit again.'
+          : err.message || 'Could not submit enrollment.';
+      formError.textContent = msg;
       formError.classList.remove('hidden');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {

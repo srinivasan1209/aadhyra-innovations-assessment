@@ -234,8 +234,8 @@
           <div class="field">
             <label for="paymentProof">Attach Payment Proof Screenshot / PDF <span class="req">*</span></label>
             <div class="file-drop">
-              <input type="file" id="paymentProof" name="payment_proof" accept=".jpg,.jpeg,.png,.webp,.pdf" required />
-              <div class="muted" style="margin-top:4px;">Accepted: JPG, PNG, WEBP, PDF (max 10 MB)</div>
+              <input type="file" id="paymentProof" name="payment_proof" accept="image/*,.pdf" required />
+              <div class="muted" style="margin-top:4px;">Accepted: Any image (JPG, PNG, WEBP, HEIC) or PDF (max 20 MB)</div>
               <img id="proofPreview" class="preview-img hidden" alt="Payment proof preview" />
             </div>
           </div>

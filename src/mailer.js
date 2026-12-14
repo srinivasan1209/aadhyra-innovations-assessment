@@ -110,6 +110,9 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
         host: process.env.SMTP_HOST || 'smtp.gmail.com',
         port: Number(process.env.SMTP_PORT || 465),
         secure: String(process.env.SMTP_SECURE || 'true') === 'true',
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
         auth: {
           user: senderEmail,
           pass: process.env.SMTP_PASS.trim()
@@ -131,27 +134,28 @@ async function sendAssessmentEmail({ db, enrollment, baseUrl }) {
   }
 
   const now = new Date().toISOString();
-  const insertLog = db.prepare(`
-    INSERT INTO email_logs (
-      enrollment_id, recipient_email, recipient_name, subject,
-      html_body, test_url, status, error_message, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  const result = insertLog.run(
-    enrollment.id ?? null,
-    enrollment.email,
-    enrollment.full_name,
-    subject,
-    htmlBody,
-    directUrl,
-    status,
-    errorMessage,
-    now
+  const logId = await db.insertReturningId(
+    `
+      INSERT INTO email_logs (
+        enrollment_id, recipient_email, recipient_name, subject,
+        html_body, test_url, status, error_message, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `,
+    [
+      enrollment.id ?? null,
+      enrollment.email,
+      enrollment.full_name,
+      subject,
+      htmlBody,
+      directUrl,
+      status,
+      errorMessage,
+      now
+    ]
   );
 
   return {
-    logId: Number(result.lastInsertRowid),
+    logId,
     status,
     errorMessage,
     testUrl: directUrl,

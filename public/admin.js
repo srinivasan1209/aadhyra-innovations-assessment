@@ -13,6 +13,7 @@
   const kpiGrid = document.getElementById('kpiGrid');
   const roundBars = document.getElementById('roundBars');
   const syncedExcelPath = document.getElementById('syncedExcelPath');
+  const dbStorageBadge = document.getElementById('dbStorageBadge');
   const smtpBadge = document.getElementById('smtpBadge');
 
   const enrollSearch = document.getElementById('enrollSearch');
@@ -214,6 +215,11 @@
       .join('');
 
     syncedExcelPath.textContent = dash.excelPath || '';
+    if (dbStorageBadge) {
+      dbStorageBadge.innerHTML = dash.isPersistent
+        ? '<span class="pill pill-success">Permanent PostgreSQL (Cloud Persistent)</span>'
+        : '<span class="pill pill-warning">Local SQLite (ephemeral on Render free tier — set DATABASE_URL)</span>';
+    }
     smtpBadge.innerHTML = dash.smtpConfigured
       ? '<span class="pill pill-success">Live Gmail SMTP Enabled</span>'
       : '<span class="pill pill-warning">Local Preview Mode (set SMTP_PASS in .env for live Gmail)</span>';

@@ -18,26 +18,26 @@ All-in-one web application for **Assessment 1** enrollment (Job / Internship), U
 - **Round 3 — Logical**: 20 Questions
 - **Round 4 — Reasoning**: 20 Questions
 
-## Free Hosting on a Company-Name Domain (Render)
-This project includes `render.yaml` and `Dockerfile` configured for the free HTTPS URL:
-**`https://aadhyra-innovations-assessment.onrender.com`**
+## Permanent Cloud Storage on Render Free Tier (Recommended)
+Render's free plan resets local container disk files after ~15–60 minutes of inactivity.
+This app supports **PostgreSQL (`DATABASE_URL`)** out-of-the-box — storing **all enrollments, exam scores, email logs, AND uploaded payment proofs & resumes** permanently inside PostgreSQL!
 
-### 3-Step Free Deployment
-1. Push this folder (`aadhyra-assessment-1`) to a GitHub repository (e.g. `aadhyra-innovations-assessment`).
-2. Sign in to [Render](https://render.com) (free account) → **New +** → **Blueprint** → select your GitHub repository. Render reads `render.yaml` automatically and creates `https://aadhyra-innovations-assessment.onrender.com`.
-3. In Render → **Environment**, set `SMTP_PASS` to your 16-character Gmail App Password for `aadhyrainnovations@gmail.com` (and optionally change `ADMIN_PASSWORD`).
-
-> Note: On Render's free tier, container storage resets when the service sleeps/redeploys, so remember to download your `.xlsx` Excel sheet from `/admin` regularly (or attach a Render Persistent Disk / external DB if upgrading later).
+### 3-Step Free Forever Database Setup (Neon or Supabase)
+1. Create a free PostgreSQL database on [Neon.tech](https://neon.tech) or [Supabase.com](https://supabase.com) and copy the `postgresql://...` connection string.
+2. In your Render Dashboard → **aadhyra-innovations-assessment** → **Environment** → click **Add Environment Variable**:
+   - **Key:** `DATABASE_URL`
+   - **Value:** paste your `postgresql://...` connection string
+3. Click **Save, rebuild, and deploy**. The Admin Dashboard will show **Permanent PostgreSQL (Cloud Persistent)** and records will stay stored permanently even when Render sleeps!
 
 ## Enabling Live Gmail Sending (`aadhyrainnovations@gmail.com`)
 1. Open Google Account settings for `aadhyrainnovations@gmail.com` → **Security** → enable **2-Step Verification**.
 2. Create an **App Password** under 2-Step Verification → App passwords.
-3. Set `SMTP_PASS=your-16-char-app-password` in `.env` (or Render Environment Variables) and restart the server.
+3. Set `SMTP_PASS=your-16-char-app-password` in `.env` (or Render Environment Variables) and restart/redeploy.
 
 ## Excel Export
-- Every enrollment and assessment submission automatically updates:
+- Locally, every enrollment and assessment submission automatically updates:
   `data/aadhyra-assessment-1-records.xlsx`
-- Download anytime from `/admin` (`Download Excel (.xlsx)`), containing:
-  1. `Enrollments` (all 24 fields: Job/Internship, Fresher/Experienced, Domain, College/Working, Education Level & Details, Skills, Preferred Joining, Reference Name, Scanner Used, Non-Refundable Terms Accepted, Proofs, Resumes, etc.)
+- On Render (and locally), download the formatted `.xlsx` workbook anytime from `/admin` (`Download Excel (.xlsx)`), containing:
+  1. `Enrollments` (all 24 fields)
   2. `Assessment Results` (Role, Domain, Round 1–4 scores, Total /80, Percentage, Time Taken)
   3. `Summary`
